@@ -116,7 +116,8 @@ That tailnet name is the `target` in `box.yaml`. The host exists; the holder is 
 ## 7 — Migrating a hand-installed Hermes
 
 When the box replaces a Hermes installed by hand, its state moves in after section 6, through `restore`. Provider
-logins come with it; the old `.env` does not.
+logins come with it; the old `.env` does not. The blueprint's `config.yaml` and `SOUL.md` take the place of the old
+install's, so a setting to keep goes into the deployment's `blueprint/` first.
 
 1. Move every value of the old install's `.env` into `secrets.sops.yaml`: `sops secrets.sops.yaml`. The box removes
    the imported `.env`, so a value left out is lost.
@@ -125,5 +126,6 @@ logins come with it; the old `.env` does not.
    one gateway at a time.
 4. Copy `migrate.zip` to the operator's machine, e.g. `scp <old machine>:migrate.zip .`.
 5. In the deployment repo, run `make migrate ZIP=migrate.zip`. It copies the zip to the box, imports it, removes its
-   `.env` and starts the agent. The zip itself stays where it was.
+   `.env`, puts the blueprint's `config.yaml` and `SOUL.md` in place of the old install's and starts the agent. The zip
+   itself stays where it was.
 6. Delete `migrate.zip` on both machines: it holds the old install's secrets in clear.
