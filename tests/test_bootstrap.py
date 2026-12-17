@@ -84,18 +84,26 @@ def test_a_step_that_passes_runs_once_with_no_option(tmp_path):
     assert "went on" in done.stdout
 
 
-def test_a_step_that_fails_once_is_tried_over_ipv4(tmp_path):
-    done, calls = run_apt_step(tmp_path, [1, 0])
-    assert (done.returncode, calls) == (0, ["install -y x", f"{IPV4} install -y x"])
+# An `update` that reached no server exits 0 with no lists, so an install's second try refreshes them over IPv4 first (0008·S1).
+def test_a_step_that_fails_once_is_tried_over_ipv4_after_an_ipv4_update(tmp_path):
+    done, calls = run_apt_step(tmp_path, [1, 0, 0])
+    assert (done.returncode, calls) == (0, ["install -y x", f"{IPV4} update", f"{IPV4} install -y x"])
     assert "went on" in done.stdout
     assert "trying once more over IPv4" in done.stderr
 
 
-def test_a_step_that_fails_twice_stops_with_an_answer(tmp_path):
-    done, calls = run_apt_step(tmp_path, [1, 1])
-    assert (done.returncode, calls) == (1, ["install -y x", f"{IPV4} install -y x"])
+@pytest.mark.parametrize(
+    ("exit_codes", "calls"),
+    [
+        ([1, 1], ["install -y x", f"{IPV4} update"]),
+        ([1, 0, 1], ["install -y x", f"{IPV4} update", f"{IPV4} install -y x"]),
+    ],
+)
+def test_a_step_that_fails_twice_stops_with_an_answer(tmp_path, exit_codes, calls):
+    done, seen = run_apt_step(tmp_path, exit_codes)
+    assert (done.returncode, seen) == (1, calls)
     assert "went on" not in done.stdout
-    for words in ("cannot reach the package servers", "network or DNS", "safe to run again"):
+    for words in ("cannot reach the package servers", "network or DNS", "safe to run again", "held lock"):
         assert words in done.stderr
 
 

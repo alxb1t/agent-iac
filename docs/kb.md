@@ -35,8 +35,10 @@ back, and no later `apply` repairs it. A restore that fails loses the saved sett
    agent steered by a prompt injection cannot erase the KB's history, and the plugin's ordinary pushes still pass.
    A private repo's rulesets need a paid GitHub plan; on the free plan, skip the ruleset and do step 4.
 4. On the free plan, nothing stops a rewrite of the history on GitHub, so keep a second clone of the KB repo on your
-   own machine and run `git pull --ff-only` in it weekly. A rewritten history is then refused, which is the alarm, and
-   the clone still holds the old history. A note pushed since the last pull can be lost, and the nightly archive holds
+   own machine. Once, in that clone, run `git config remote.origin.fetch 'refs/heads/*:refs/remotes/origin/*'`, which
+   drops the `+` from the fetch rule so that the fetch itself refuses any rewrite, a cut-back included. Then run
+   `git pull --ff-only` in it weekly. A rewritten history is refused, which is the alarm, and the clone still holds
+   the old history. A note pushed since the last pull can be lost, and the nightly archive holds
    the KB's files without their history.
 5. Run `sops secrets.sops.yaml` and add the private half as a block: a line `KB_DEPLOY_KEY: |`, then every line
    of `kb_deploy`, indented two spaces. Then delete `kb_deploy` and `kb_deploy.pub`.

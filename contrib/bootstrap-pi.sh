@@ -15,11 +15,16 @@ fi
 pubkey="$1"
 
 # One apt step: as apt-get runs it, then once more over IPv4. The option lives for one command; nothing is written to apt.
+# An `update` that could not reach a server still exits 0, so an install's second try refreshes the lists over IPv4 first.
 apt_step() {
   apt-get "$@" && return 0
   echo "apt-get $* failed; trying once more over IPv4" >&2
-  apt-get -o Acquire::ForceIPv4=true "$@" && return 0
-  echo "the Pi cannot reach the package servers; its network or DNS is the likely cause. Run the same command again once it works: it is safe to run again." >&2
+  if [ "$1" = install ]; then
+    apt-get -o Acquire::ForceIPv4=true update && apt-get -o Acquire::ForceIPv4=true "$@" && return 0
+  else
+    apt-get -o Acquire::ForceIPv4=true "$@" && return 0
+  fi
+  echo "the Pi cannot reach the package servers; its network or DNS is the likely cause. If apt's message above names another cause, such as a held lock or a full disk, that is the one to clear. Run the same command again once it works: it is safe to run again." >&2
   exit 1
 }
 
