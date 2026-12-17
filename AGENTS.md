@@ -12,6 +12,9 @@ prose names `make gate` and never copies them. Today it validates the specs, lin
 syntax-checks the playbooks and runs the tests. A new command lands through a change whose cut names the gate
 recipe in a task. The tests need `sops` and `age` on `PATH`.
 
+In a sandbox that refuses local sockets, the `test_fetch_*` tests of `tests/test_plays.py` skip: run `make gate`
+outside one before trusting a change to the fetch.
+
 ## How a change is cut here
 
 Each version is one change, cut, built, checked and released with the MinionsFactory `mf-*` skills. The OpenSpec

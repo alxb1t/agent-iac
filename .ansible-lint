@@ -4,5 +4,6 @@
 exclude_paths:
   - openspec/
   - .ansible/
+  - .factory/local/
   - examples/box/secrets.sops.yaml
   - blueprints/base/plugins/git-hook/

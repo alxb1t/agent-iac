@@ -5,6 +5,7 @@ import json
 import os
 import shlex
 import shutil
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -212,9 +213,21 @@ cp "$6" "$5"
 }
 
 
+def socket_refused():
+    """Return whether the system forbids this process a local socket, as a sandbox with no network does."""
+    with tempfile.TemporaryDirectory() as folder, socket.socket(socket.AF_UNIX) as probe:
+        try:
+            probe.bind(f"{folder}/s")
+        except PermissionError:
+            return True
+    return False
+
+
 @pytest.fixture
 def short_tmp():
     """A temp folder with a short path: ansible-playbook's RPC socket lives in TMPDIR, and a socket path is short."""
+    if socket_refused():
+        pytest.skip("ansible-playbook opens a local socket, and this sandbox refuses one")
     path = Path(tempfile.mkdtemp(prefix="aiac-", dir="/tmp"))
     yield path
     shutil.rmtree(path)
