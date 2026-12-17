@@ -6,7 +6,7 @@ The phases: the shell's notes reach git-hook, the skill and the soul, the bootst
 
 - [x] 1 — the shell's notes reach git-hook · moderate
 - [x] 2 — the skill and the words of `SOUL.md` · moderate
-- [ ] 3 — the bootstrap on a poor network · moderate
+- [x] 3 — the bootstrap on a poor network · moderate
 - [ ] 4 — the documents, the card and the version 0.5.3 · moderate
 
 ## 1 — the shell's notes reach git-hook
@@ -33,9 +33,9 @@ The phases: the shell's notes reach git-hook, the skill and the soul, the bootst
 
 ## 3 — the bootstrap on a poor network
 
-- [ ] 3.1 In `contrib/bootstrap-pi.sh` add `apt_step` per [D7](design.md#d7) before its first use, and run each `apt-get update` and `apt-get install` line through it. The script leaves no `apt.conf` file and no `Acquire::` setting on the host.
+- [x] 3.1 In `contrib/bootstrap-pi.sh` add `apt_step` per [D7](design.md#d7) before its first use, and run each `apt-get update` and `apt-get install` line through it. The script leaves no `apt.conf` file and no `Acquire::` setting on the host.
   Verify: `grep -q 'Acquire::ForceIPv4=true' contrib/bootstrap-pi.sh` exits `0`.
-- [ ] 3.2 In `tests/test_bootstrap.py` add the tests of the `apt_step` table in [Tests](design.md#tests): the function cut out of the script and run against a stub `apt-get`, and the static checks of no bare `apt-get` and no line that writes `apt.conf` or an `Acquire::` setting to a file, each with its twin.
+- [x] 3.2 In `tests/test_bootstrap.py` add the tests of the `apt_step` table in [Tests](design.md#tests): the function cut out of the script and run against a stub `apt-get`, and the static checks of no bare `apt-get` and no line that writes `apt.conf` or an `Acquire::` setting to a file, each with its twin.
   Verify: `grep -q 'apt_step' tests/test_bootstrap.py` exits `0`, and `uv run pytest -q tests/test_bootstrap.py` exits `0`.
 
 ## 4 — the documents, the card and the version 0.5.3

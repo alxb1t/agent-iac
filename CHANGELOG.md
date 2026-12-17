@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The base blueprint's `kb-shell` plugin, enabled after `git-hook`: around each `terminal` and `execute_code` call it hands git-hook the KB's folder as the `workdir`, so a note the shell writes there is committed and pushed with the turn. It does nothing without git-hook or `GIT_HOOK_ROOTS`, and never fails the call.
 - The base `config.yaml` lists the image's own `llm-wiki` folder under `skills.external_dirs`, and both `SOUL.md` files say a note is a Markdown file under `/opt/data/kb`, written there before the agent says it is saved. A test holds the plugins, the folder and the words.
+- `contrib/bootstrap-pi.sh` runs each `apt-get` step through `apt_step`: a failure is tried once more with `-o Acquire::ForceIPv4=true`, and a second one stops with a line naming the network or its DNS and saying the command is safe to run again. Nothing is written to apt's configuration. Tests run the function against a stub `apt-get`.
 
 ## [0.5.2] - 2026-12-17
 

@@ -14,6 +14,15 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 pubkey="$1"
 
+# One apt step: as apt-get runs it, then once more over IPv4. The option lives for one command; nothing is written to apt.
+apt_step() {
+  apt-get "$@" && return 0
+  echo "apt-get $* failed; trying once more over IPv4" >&2
+  apt-get -o Acquire::ForceIPv4=true "$@" && return 0
+  echo "the Pi cannot reach the package servers; its network or DNS is the likely cause. Run the same command again once it works: it is safe to run again." >&2
+  exit 1
+}
+
 joined() {
   command -v tailscale >/dev/null 2>&1 && tailscale status --json 2>/dev/null | grep -q '"BackendState": *"Running"'
 }
@@ -40,8 +49,8 @@ fi
 
 # Ansible needs python3 on the host.
 if ! command -v python3 >/dev/null 2>&1; then
-  apt-get update
-  apt-get install -y python3
+  apt_step update
+  apt_step install -y python3
 fi
 
 # Tailscale from its apt repository, behind its signing key pinned by hash
@@ -60,8 +69,8 @@ if ! command -v tailscale >/dev/null 2>&1; then
   install -m 0644 "$download" "$keyring"
   rm -f "$download"
   echo "deb [signed-by=$keyring] https://pkgs.tailscale.com/stable/debian $codename main" >/etc/apt/sources.list.d/tailscale.list
-  apt-get update
-  apt-get install -y tailscale
+  apt_step update
+  apt_step install -y tailscale
 fi
 systemctl enable --now tailscaled
 
