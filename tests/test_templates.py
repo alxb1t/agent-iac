@@ -33,7 +33,11 @@ NEEDLES = {
         "RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true",
         "RCLONE_CONFIG_R2_NO_HEAD=true",
     ],
-    "box-blueprint-sync.sh.j2": ["rsync -a --omit-dir-times --checksum --itemize-changes", "chown -R 10000:10000"],
+    "box-blueprint-sync.sh.j2": [
+        "rsync -a --omit-dir-times --checksum --itemize-changes",
+        "chown -R 10000:10000",
+        ".config.yaml.blueprint",
+    ],
     "box-backup.sh.j2": [
         "set -euo pipefail",
         "podman exec --user 10000 example hermes backup -o /opt/data/backups/agent-iac.zip",
@@ -386,3 +390,105 @@ def test_blueprint_sync_hands_rsync_local_names(render, tmp_path):
     env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "DATA": str(data), "ARGS": str(args)}
     subprocess.run(["sh", str(script)], env=env, check=True)
     assert "./notes:2026.md" in args.read_text().splitlines()
+
+
+def run_sync(render, tmp_path, config="a: 1\n", rsync_out=""):
+    """Run the rendered blueprint sync on tmp_path's volume, e.g. a first run → ("config.yaml\\n", [])."""
+    bin_dir, data = tmp_path / "bin", tmp_path / "data"
+    staging = tmp_path / "config" / "example" / "blueprint"
+    for d in (bin_dir, data, staging):
+        d.mkdir(parents=True, exist_ok=True)
+    if config is None:
+        (staging / "config.yaml").unlink(missing_ok=True)
+    else:
+        (staging / "config.yaml").write_text(config)
+    stub(bin_dir, "podman", 'case "$1" in volume) echo "$DATA";; unshare) shift; exec "$@";; esac')
+    stub(bin_dir, "rsync", 'printf "%s\\n" "$@" > "$ARGS"; [ -z "$RSYNC_OUT" ] || echo "$RSYNC_OUT"')
+    stub(bin_dir, "chown")
+    script = tmp_path / "box-blueprint-sync"
+    script.write_text(render("box-blueprint-sync.sh.j2", box_config=str(tmp_path / "config")))
+    args = tmp_path / "args"
+    args.unlink(missing_ok=True)
+    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "DATA": str(data), "ARGS": str(args), "RSYNC_OUT": rsync_out}
+    done = subprocess.run(["sh", str(script)], env=env, check=True, capture_output=True, text=True)
+    return done.stdout, args.read_text().splitlines() if args.exists() else None
+
+
+def test_blueprint_sync_writes_config_and_its_copy_once(render, tmp_path):
+    assert run_sync(render, tmp_path)[0] == "config.yaml\n"
+    assert (tmp_path / "data" / "config.yaml").read_text() == "a: 1\n"
+    assert (tmp_path / "data" / ".config.yaml.blueprint").read_text() == "a: 1\n"
+    assert run_sync(render, tmp_path)[0] == ""
+
+
+def test_blueprint_sync_leaves_a_config_the_agent_rewrote(render, tmp_path):
+    run_sync(render, tmp_path)
+    live = tmp_path / "data" / "config.yaml"
+    live.write_text("_config_version: 5\na: 1\nonboarding: done\n")
+    assert run_sync(render, tmp_path)[0] == ""
+    assert live.read_text() == "_config_version: 5\na: 1\nonboarding: done\n"
+
+
+def test_blueprint_sync_replaces_the_config_whole_when_the_blueprint_changed(render, tmp_path):
+    run_sync(render, tmp_path)
+    (tmp_path / "data" / "config.yaml").write_text("a: 1\nonboarding: done\n")
+    assert run_sync(render, tmp_path, config="a: 2\n")[0] == "config.yaml\n"
+    assert (tmp_path / "data" / "config.yaml").read_text() == "a: 2\n"
+    assert (tmp_path / "data" / ".config.yaml.blueprint").read_text() == "a: 2\n"
+
+
+@pytest.mark.parametrize("live", ["a: 1\n", "b: 2\n"], ids=["live equals staged", "live differs"])
+def test_blueprint_sync_writes_both_files_when_the_copy_is_missing(render, tmp_path, live):
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "config.yaml").write_text(live)
+    assert run_sync(render, tmp_path)[0] == "config.yaml\n"
+    assert (tmp_path / "data" / "config.yaml").read_text() == "a: 1\n"
+    assert (tmp_path / "data" / ".config.yaml.blueprint").read_text() == "a: 1\n"
+
+
+def test_blueprint_sync_repeats_an_interrupted_sync(render, tmp_path):
+    run_sync(render, tmp_path)
+    (tmp_path / "data" / ".config.yaml.blueprint").unlink()
+    (tmp_path / "data" / ".config.yaml.sync").write_text("half")
+    assert run_sync(render, tmp_path)[0] == "config.yaml\n"
+    assert (tmp_path / "data" / ".config.yaml.blueprint").read_text() == "a: 1\n"
+    assert not (tmp_path / "data" / ".config.yaml.sync").exists()
+
+
+SYNC_NAMES = ["config.yaml", ".config.yaml.blueprint", ".config.yaml.sync", ".config.yaml.blueprint.sync"]
+
+
+@pytest.mark.parametrize("target", ["file", "folder"])
+@pytest.mark.parametrize("name", SYNC_NAMES)
+def test_blueprint_sync_replaces_a_link_and_never_follows_it(render, tmp_path, name, target):
+    (tmp_path / "data").mkdir()
+    outside = tmp_path / "outside"
+    if target == "file":
+        outside.write_text("keep")
+    else:
+        outside.mkdir()
+    (tmp_path / "data" / name).symlink_to(outside)
+    assert run_sync(render, tmp_path)[0] == "config.yaml\n"
+    for written in ("config.yaml", ".config.yaml.blueprint"):
+        path = tmp_path / "data" / written
+        assert not path.is_symlink() and path.read_text() == "a: 1\n"
+    assert outside.read_text() == "keep" if target == "file" else list(outside.iterdir()) == []
+
+
+def test_blueprint_sync_without_a_staged_config_writes_neither_file(render, tmp_path):
+    staging = tmp_path / "config" / "example" / "blueprint"
+    staging.mkdir(parents=True)
+    (staging / "SOUL.md").write_text("soul")
+    out, args = run_sync(render, tmp_path, config=None)
+    assert out == "" and "./SOUL.md" in args
+    assert not (tmp_path / "data" / "config.yaml").exists()
+    assert not (tmp_path / "data" / ".config.yaml.blueprint").exists()
+
+
+def test_blueprint_sync_hands_rsync_the_other_entries_and_never_the_config(render, tmp_path):
+    staging = tmp_path / "config" / "example" / "blueprint"
+    staging.mkdir(parents=True)
+    (staging / "SOUL.md").write_text("soul")
+    out, args = run_sync(render, tmp_path, rsync_out=">f+++++++++ SOUL.md")
+    assert "./SOUL.md" in args and "./config.yaml" not in args
+    assert out == "config.yaml\n>f+++++++++ SOUL.md\n"

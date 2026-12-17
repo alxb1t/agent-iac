@@ -7,13 +7,28 @@ data=$(podman volume inspect --format '{% raw %}{{ .Mountpoint }}{% endraw %}' {
 # The staged entries, not the staging root, and no directory times: the agent writes into the volume root
 # and its directories, and neither may read as a blueprint change. Each entry starts with "./", so rsync
 # never reads a name with a colon in it as host:path.
+# config.yaml goes through the copy kept beside it, as the agent rewrites the live file.
+# Why: 0007-config-and-restarts design D1, D4 and D11.
 podman unshare sh -c '
   set -eu
   dst=$1
   cd "$2"
+  if [ -f config.yaml ] && ! { cmp -s config.yaml "$dst/.config.yaml.blueprint" && [ -e "$dst/config.yaml" ]; }; then
+    rm -f "$dst/.config.yaml.blueprint" "$dst/.config.yaml.sync"
+    cp config.yaml "$dst/.config.yaml.sync"
+    chown 10000:10000 "$dst/.config.yaml.sync"
+    rm -f "$dst/config.yaml"
+    mv -f "$dst/.config.yaml.sync" "$dst/config.yaml"
+    printf "config.yaml\n"
+    rm -f "$dst/.config.yaml.blueprint.sync"
+    cp config.yaml "$dst/.config.yaml.blueprint.sync"
+    chown 10000:10000 "$dst/.config.yaml.blueprint.sync"
+    rm -f "$dst/.config.yaml.blueprint"
+    mv -f "$dst/.config.yaml.blueprint.sync" "$dst/.config.yaml.blueprint"
+  fi
   set --
   for f in * .[!.]*; do
-    if [ -e "$f" ]; then set -- "$@" "./$f"; fi
+    if [ -e "$f" ] && [ "$f" != config.yaml ]; then set -- "$@" "./$f"; fi
   done
   [ $# -gt 0 ] || exit 0
   out=$(rsync -a --omit-dir-times --checksum --itemize-changes --no-owner --no-group -- "$@" "$dst/")

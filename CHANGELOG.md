@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The blueprint sync compares `config.yaml` with the copy it wrote last, `.config.yaml.blueprint` in the volume, so a setting Hermes or the agent saves survives `apply` until the blueprint's `config.yaml` changes. A second `apply` no longer copies the file back and restarts the box.
+
 ## [0.5.1] - 2026-12-17
 
 Gate: local 0m11s · CI not read under mf-ship · 0.5.0: none

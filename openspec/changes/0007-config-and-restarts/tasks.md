@@ -4,18 +4,18 @@ The phases: the sync compares `config.yaml` with its last-synced copy, the stop 
 
 ## Progress
 
-- [ ] 1 — the config compared with its last-synced copy · moderate
+- [x] 1 — the config compared with its last-synced copy · moderate
 - [ ] 2 — the time to stop · moderate
 - [ ] 3 — the blueprint after an import, and the zip removed first · moderate
 - [ ] 4 — the documents and the version 0.5.2 · moderate
 
 ## 1 — the config compared with its last-synced copy
 
-- [ ] 1.1 Rewrite the inner script of `roles/box/templates/box-blueprint-sync.sh.j2` per [D1](design.md#d1), [D4](design.md#d4) and [D11](design.md#d11). `config.yaml` leaves the entries given to `rsync`, which keeps its line, and the `cmp -s` compare and the writes come before it. The script holds no single quote and no new comment with `rsync ` in it.
+- [x] 1.1 Rewrite the inner script of `roles/box/templates/box-blueprint-sync.sh.j2` per [D1](design.md#d1), [D4](design.md#d4) and [D11](design.md#d11). `config.yaml` leaves the entries given to `rsync`, which keeps its line, and the `cmp -s` compare and the writes come before it. The script holds no single quote and no new comment with `rsync ` in it.
   Verify: `grep -q 'cmp -s' roles/box/templates/box-blueprint-sync.sh.j2` exits `0`.
-- [ ] 1.2 In `tests/test_templates.py` add `.config.yaml.blueprint` to the `box-blueprint-sync.sh.j2` needles of `NEEDLES`. The tests `test_blueprint_sync_names_the_entries_not_the_staging_root` and `test_blueprint_sync_hands_rsync_local_names` stay as they are and must stay green.
+- [x] 1.2 In `tests/test_templates.py` add `.config.yaml.blueprint` to the `box-blueprint-sync.sh.j2` needles of `NEEDLES`. The tests `test_blueprint_sync_names_the_entries_not_the_staging_root` and `test_blueprint_sync_hands_rsync_local_names` stay as they are and must stay green.
   Verify: `grep -q 'config.yaml.blueprint' tests/test_templates.py` exits `0`.
-- [ ] 1.3 In `tests/test_templates.py`, after `test_blueprint_sync_hands_rsync_local_names`, add the helper `run_sync` and the sync tests of the table in [Tests](design.md#tests): the first sync, a rewrite by the agent, a changed blueprint config, a missing copy, a link at either name, an interrupted sync, no staged `config.yaml` and the other entries.
+- [x] 1.3 In `tests/test_templates.py`, after `test_blueprint_sync_hands_rsync_local_names`, add the helper `run_sync` and the sync tests of the table in [Tests](design.md#tests): the first sync, a rewrite by the agent, a changed blueprint config, a missing copy, a link at either name, an interrupted sync, no staged `config.yaml` and the other entries.
   Verify: `grep -q 'run_sync' tests/test_templates.py` exits `0`, and `uv run pytest -q tests/test_templates.py` exits `0`.
 
 ## 2 — the time to stop
