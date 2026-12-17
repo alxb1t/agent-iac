@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The nightly backup encrypts into a file on the box's disk, uploads it with `rclone copyto` and `no_head`, and removes it when the script exits. R2 refused the `HEAD` after a streamed upload, so no old archive was pruned.
+
 ## [0.5.0] - 2026-10-10
 
 ### Added

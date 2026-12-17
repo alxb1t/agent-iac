@@ -17,6 +17,8 @@ box_rclone:
   RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: "{{ box_secrets.R2_SECRET_ACCESS_KEY }}"
   RCLONE_CONFIG_R2_ENDPOINT: "https://{{ box_r2_account }}.r2.cloudflarestorage.com"
   RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+  # R2 answers 501 to the HEAD that rclone sends after an upload.
+  RCLONE_CONFIG_R2_NO_HEAD: "true"
 box_tailscale_key: /run/box-tailscale-auth-key
 box_packages:
   - podman
