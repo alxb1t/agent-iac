@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The base blueprint's `kb-shell` plugin, enabled after `git-hook`: around each `terminal` and `execute_code` call it hands git-hook the KB's folder as the `workdir`, so a note the shell writes there is committed and pushed with the turn. It does nothing without git-hook or `GIT_HOOK_ROOTS`, and never fails the call.
+
 ## [0.5.2] - 2026-12-17
 
 Gate: local 0m18s · CI not read under mf-ship · 0.5.1: local 0m11s · CI not read under mf-ship

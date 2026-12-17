@@ -4,22 +4,22 @@ The phases: the shell's notes reach git-hook, the skill and the soul, the bootst
 
 ## Progress
 
-- [ ] 1 — the shell's notes reach git-hook · moderate
+- [x] 1 — the shell's notes reach git-hook · moderate
 - [ ] 2 — the skill and the words of `SOUL.md` · moderate
 - [ ] 3 — the bootstrap on a poor network · moderate
 - [ ] 4 — the documents, the card and the version 0.5.3 · moderate
 
 ## 1 — the shell's notes reach git-hook
 
-- [ ] 1.1 **HALT CHECK** The vendored `git-hook` matches its pin before any edit, so the plugin is wrapped, never edited ([D1](design.md#d1)).
+- [x] 1.1 **HALT CHECK** The vendored `git-hook` matches its pin before any edit, so the plugin is wrapped, never edited ([D1](design.md#d1)).
   Verify: `uv run pytest -q tests/test_vendored.py` exits `0`.
-- [ ] 1.2 Create `blueprints/base/plugins/kb-shell/plugin.yaml` per [D1](design.md#d1): `name: kb-shell`, a description, `kind: standalone`, and `provides_hooks` with `pre_tool_call` and `post_tool_call`. It opens with `---` and keeps lines under 120 characters.
+- [x] 1.2 Create `blueprints/base/plugins/kb-shell/plugin.yaml` per [D1](design.md#d1): `name: kb-shell`, a description, `kind: standalone`, and `provides_hooks` with `pre_tool_call` and `post_tool_call`. It opens with `---` and keeps lines under 120 characters.
   Verify: `grep -q 'provides_hooks' blueprints/base/plugins/kb-shell/plugin.yaml` exits `0`.
-- [ ] 1.3 Create `blueprints/base/plugins/kb-shell/__init__.py` per [D1](design.md#d1) and [D2](design.md#d2): `def register(ctx)`, the `pre_tool_call` and `post_tool_call` hooks, the module lookup, the roots of `GIT_HOOK_ROOTS`, the once-only log lines and the fail-open wrapper. Standard library only, no relative import.
+- [x] 1.3 Create `blueprints/base/plugins/kb-shell/__init__.py` per [D1](design.md#d1) and [D2](design.md#d2): `def register(ctx)`, the `pre_tool_call` and `post_tool_call` hooks, the module lookup, the roots of `GIT_HOOK_ROOTS`, the once-only log lines and the fail-open wrapper. Standard library only, no relative import.
   Verify: `grep -q 'def register' blueprints/base/plugins/kb-shell/__init__.py` exits `0`.
-- [ ] 1.4 Create `tests/test_kb_shell.py` per [D3](design.md#d3): the loader of the `git-hook` and `kb-shell` plugins by their Hermes names with no bytecode written, a temporary repository with a bare remote, the turn helper, and the tests of the `kb-shell` table in [Tests](design.md#tests), the control among them.
+- [x] 1.4 Create `tests/test_kb_shell.py` per [D3](design.md#d3): the loader of the `git-hook` and `kb-shell` plugins by their Hermes names with no bytecode written, a temporary repository with a bare remote, the turn helper, and the tests of the `kb-shell` table in [Tests](design.md#tests), the control among them.
   Verify: `uv run pytest -q tests/test_kb_shell.py` exits `0`.
-- [ ] 1.5 Add `- kb-shell` under `plugins.enabled` of `blueprints/base/config.yaml`, after `- git-hook`.
+- [x] 1.5 Add `- kb-shell` under `plugins.enabled` of `blueprints/base/config.yaml`, after `- git-hook`.
   Verify: `grep -q 'kb-shell' blueprints/base/config.yaml` exits `0`.
 
 ## 2 — the skill and the words of `SOUL.md`
