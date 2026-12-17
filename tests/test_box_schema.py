@@ -56,6 +56,9 @@ def test_known_runtimes_reads_the_shipped_manifests():
         ("backup", "r2:0123456789abcdef/example-backups"),
         ("backup", "r2:0123456789abcdef0123456789abcdef/Example"),
         ("backup", "r2:0123456789abcdef0123456789abcdef/example-backups\n"),
+        ("backup", "r2:0123456789abcdef0123456789abcdef.de/example-backups"),
+        ("backup", "r2:0123456789abcdef0123456789abcdef.EU/example-backups"),
+        ("backup", "r2:0123456789abcdef0123456789abcdef./example-backups"),
         ("target", 3),
         ("kb", "https://github.com/example/example-kb.git"),
         ("kb", "git@gitlab.com:example/example-kb.git"),
@@ -66,6 +69,12 @@ def test_known_runtimes_reads_the_shipped_manifests():
 def test_bad_value_is_refused(key, value):
     errors = validate_box({**VALID_BOX, key: value})
     assert len(errors) == 1 and key in errors[0]
+
+
+@pytest.mark.parametrize("jurisdiction", ["eu", "us", "fedramp"])
+def test_a_box_with_a_jurisdiction_is_accepted(jurisdiction):
+    backup = f"r2:0123456789abcdef0123456789abcdef.{jurisdiction}/example-backups"
+    assert validate_box({**VALID_BOX, "backup": backup}) == []
 
 
 def test_box_with_kb_is_accepted():

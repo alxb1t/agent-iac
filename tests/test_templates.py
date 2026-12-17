@@ -79,6 +79,14 @@ def test_rclone_env_quotes_a_secret_for_the_shell(render, sample_vars):
     assert "R2_SECRET_ACCESS_KEY='a b'\"'\"'c'" in render("rclone.env.j2", box_secrets=secrets)
 
 
+def test_a_jurisdiction_names_its_own_endpoint(render, sample_vars):
+    account = "0123456789abcdef0123456789abcdef"
+    box = {**sample_vars["box"], "backup": f"r2:{account}.eu/example-backups"}
+    endpoint = f"RCLONE_CONFIG_R2_ENDPOINT=https://{account}.eu.r2.cloudflarestorage.com"
+    assert endpoint in render("rclone.env.j2", box=box).splitlines()
+    assert "r2:example-backups" in render("box-backup.sh.j2", box=box)
+
+
 def off_tailnet_ports(text, ip):
     """Return the PublishPort= lines not bound to ip, e.g. "PublishPort=9119:9119" → that line."""
     lines = [line for line in text.splitlines() if line.startswith("PublishPort=")]

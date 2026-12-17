@@ -5,7 +5,7 @@ The upload through a file, then the jurisdiction, then the documents and `0.5.1`
 ## Progress
 
 - [x] 1 — the upload through an encrypted file · moderate
-- [ ] 2 — the jurisdiction in `backup` · moderate
+- [x] 2 — the jurisdiction in `backup` · moderate
 - [ ] 3 — the documents and the version 0.5.1 · moderate
 
 ## 1 — the upload through an encrypted file
@@ -43,16 +43,16 @@ The upload through a file, then the jurisdiction, then the documents and `0.5.1`
 
 ## 2 — the jurisdiction in `backup`
 
-- [ ] 2.1 In `plugins/module_utils/box_schema.py`, `R2_URL` takes an optional `.eu`, `.us` or `.fedramp` after the
+- [x] 2.1 In `plugins/module_utils/box_schema.py`, `R2_URL` takes an optional `.eu`, `.us` or `.fedramp` after the
   account id ([D2](design.md#d2), [D3](design.md#d3)); its comment and the error message name them.
   Verify: `grep -q 'fedramp' plugins/module_utils/box_schema.py` exits `0`.
-- [ ] 2.2 In `tests/test_box_schema.py`, add `test_a_box_with_a_jurisdiction_is_accepted` over `eu`, `us` and `fedramp`,
+- [x] 2.2 In `tests/test_box_schema.py`, add `test_a_box_with_a_jurisdiction_is_accepted` over `eu`, `us` and `fedramp`,
   and to `test_bad_value_is_refused` a `backup` ending the account id in `.de`, in `.EU` and in a bare `.`.
   Verify: `uv run pytest -q tests/test_box_schema.py -k box_with_a_jurisdiction` exits `0`.
-- [ ] 2.3 In `tests/test_templates.py`, add `test_a_jurisdiction_names_its_own_endpoint`: for an `.eu` `backup`,
+- [x] 2.3 In `tests/test_templates.py`, add `test_a_jurisdiction_names_its_own_endpoint`: for an `.eu` `backup`,
   `rclone.env.j2` holds `https://<account id>.eu.r2.cloudflarestorage.com` and `box-backup.sh.j2` names `r2:<bucket>`.
   Verify: `uv run pytest -q tests/test_templates.py -k own_endpoint` exits `0`.
-- [ ] 2.4 In `roles/box/defaults/main.yml`, the comment over `box_r2_account` gives both forms of `backup`, and says the
+- [x] 2.4 In `roles/box/defaults/main.yml`, the comment over `box_r2_account` gives both forms of `backup`, and says the
   value keeps the jurisdiction.
   Verify: `grep -q 'jurisdiction' roles/box/defaults/main.yml` exits `0`.
 
