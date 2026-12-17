@@ -179,6 +179,8 @@ def stub(bin_dir, name, body=""):
 # The stubs log each call to $LOG; the container's /opt/data is $DATA.
 BACKUP_STUBS = {
     "su": 'while [ "$1" != -c ]; do shift; done; exec /bin/bash -c "$2"',
+    # FLOCK_RC 1: another run holds the lock. Any other call than the non-blocking one on fd 9 is refused.
+    "flock": '[ "$*" = "-n 9" ] || exit 2; exit "$FLOCK_RC"',
     "podman": """echo "podman $*" >> "$LOG"
 case "$1" in
   volume) echo "$DATA";;
@@ -214,6 +216,7 @@ def run_backup(
     upload_rc=0,
     delete_rc=0,
     age_rc=0,
+    flock_rc=0,
     edit=lambda text: text,
     env_edit=lambda text: text,
     listing=ARCHIVES,
@@ -241,6 +244,7 @@ def run_backup(
         "LISTING": " ".join(listing),
         "COPYTO_RC": str(upload_rc),
         "AGE_RC": str(age_rc),
+        "FLOCK_RC": str(flock_rc),
         "DELETE_RC": str(delete_rc),
     }
     code = subprocess.run(["bash", str(script), "example"], env=env, capture_output=True, check=False).returncode
@@ -306,6 +310,23 @@ def test_a_failed_encryption_uploads_nothing_and_logs(render, tmp_path):
     assert calls(log, "rclone ") == []
     assert not zip_path.exists()
     assert not sealed_path(tmp_path).exists()
+
+
+# A second run would truncate or delete the first one's files: 0006-backup-on-r2 review S1.
+def test_a_run_during_another_fails_and_leaves_its_files(render, tmp_path):
+    def other_run_midway(text):
+        zip_path, sealed = tmp_path / "data" / "backups" / "agent-iac.zip", sealed_path(tmp_path)
+        zip_path.parent.mkdir()
+        zip_path.write_text("theirs\n")
+        sealed.write_text("theirs\n")
+        return text
+
+    code, log, zip_path = run_backup(render, tmp_path, flock_rc=1, edit=other_run_midway)
+    assert code != 0
+    [err] = calls(log, "logger -p user.err ")
+    assert "another backup" in err
+    assert calls(log, "podman ") == [] and calls(log, "rclone ") == []
+    assert zip_path.read_text() == sealed_path(tmp_path).read_text() == "theirs\n"
 
 
 # The twin of the stub's NO_HEAD condition: without the variable the upload is refused, as R2 refuses it.

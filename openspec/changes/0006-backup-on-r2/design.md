@@ -37,6 +37,8 @@ Its `no_head` option skips that `HEAD` only for a size known up front: a file ha
 
 - The folder is the box user's `0700` one on the disk, made by `roles/box/tasks/box.yml`, where restore puts its zip.
 - The `EXIT` trap removes the file beside the volume's zip.
+- Every run uses those two files, so a run first takes a non-blocking `flock` on `backup.lock` in that folder, before
+  the trap is set, and fails with `another backup is running` when it is held.
 - The encryption and the upload each `fail` with their own line: `the encryption of $archive failed`, `the upload of
   $archive failed`.
 
