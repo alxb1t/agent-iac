@@ -186,6 +186,41 @@ def test_a_second_aside_keeps_what_a_cut_off_run_left(tmp_path):
     assert (tmp_path / ".config.yaml.blueprint").read_text() == "blueprint"
 
 
+# An apply ends a cut-off restore: the aside files go back before any new save, so a later failed restore ends on the
+# newer settings, not the old ones. Why: adversarial S8.
+def test_an_apply_puts_back_what_a_cut_off_restore_left_aside(tmp_path):
+    vol, bin_dir = tmp_path / "vol", tmp_path / "bin"
+    vol.mkdir()
+    bin_dir.mkdir()
+    fake = bin_dir / "podman"
+    fake.write_text('#!/bin/sh\nif [ "$1" = volume ]; then echo "$VOL"; fi\n')
+    fake.chmod(0o755)
+    fill(vol)
+    run_settle(vol, ASIDE)  # the restore is cut off here
+    words = argv(task("roles/box/tasks/box.yml", "Put back settings a cut-off restore left aside"))
+    assert words[:4] == ["podman", "unshare", "sh", "-ec"]
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "VOL": str(vol)}
+    apply = ["sh", "-ec", words[4], "sh", "box-data", "{{ .Mountpoint }}"]
+    out = subprocess.run(apply, check=True, env=env, capture_output=True, text=True).stdout
+    assert out and (vol / "config.yaml").read_text() == "saved"
+    (vol / "config.yaml").write_text("new save")
+    subprocess.run(apply, check=True, env=env, capture_output=True, text=True)
+    run_settle(vol, ASIDE)
+    (vol / "config.yaml").write_text("half-imported")
+    run_settle(vol, SETTLE, "back")
+    assert (vol / "config.yaml").read_text() == "new save"
+    assert not (vol / ".aside-config").exists()
+    # With nothing aside, the step says nothing, so the apply is not marked changed.
+    again = subprocess.run(apply, check=True, env=env, capture_output=True, text=True).stdout
+    assert again == ""
+
+
+def test_the_put_back_runs_before_the_blueprint_sync():
+    box = task("roles/box/tasks/box.yml", "Run as the box user, on its bus")
+    steps = names(box["block"])
+    assert steps.index("Put back settings a cut-off restore left aside") < steps.index("Copy the blueprint into the volume")
+
+
 def test_a_good_import_drops_what_waited_aside(tmp_path):
     fill(tmp_path)
     run_settle(tmp_path, ASIDE)

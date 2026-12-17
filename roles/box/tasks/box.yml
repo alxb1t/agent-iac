@@ -139,6 +139,31 @@
       when: box_image.rc != 0
       changed_when: true
 
+    # A restore cut off before its settle step leaves the saved settings aside. An apply ends that run: they go back
+    # before the sync and before any new save, so a later restore never finds an old aside file over newer settings.
+    # Not in the sync script, which a restore also runs while its own files are aside. Why: adversarial S8.
+    - name: Put back settings a cut-off restore left aside
+      ansible.builtin.command:
+        argv:
+          - podman
+          - unshare
+          - sh
+          - -ec
+          - |
+            cd "$(podman volume inspect --format "$2" "$1")"
+            for pair in config.yaml:.aside-config .config.yaml.blueprint:.aside-copy; do
+              if [ -e "${pair#*:}" ] || [ -L "${pair#*:}" ]; then
+                rm -rf "${pair%:*}"
+                mv "${pair#*:}" "${pair%:*}"
+                echo "put back ${pair%:*}"
+              fi
+            done
+          - sh
+          - "{{ box.name }}-data"
+          - "{% raw %}{{ .Mountpoint }}{% endraw %}"
+      register: box_putback
+      changed_when: box_putback.stdout | length > 0
+
     - name: Copy the blueprint into the volume
       ansible.builtin.command: /usr/local/bin/box-blueprint-sync
       register: box_sync
