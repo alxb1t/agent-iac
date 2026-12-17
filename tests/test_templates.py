@@ -416,7 +416,7 @@ def test_blueprint_sync_hands_rsync_local_names(render, tmp_path):
     assert "./notes:2026.md" in args.read_text().splitlines()
 
 
-def run_sync(render, tmp_path, config="a: 1\n", rsync_out=""):
+def run_sync(render, tmp_path, config="a: 1\n", rsync_out="", rsync_fails=False):
     """Run the rendered blueprint sync on tmp_path's volume, e.g. a first run → ("config.yaml\\n", [])."""
     bin_dir, data = tmp_path / "bin", tmp_path / "data"
     staging = tmp_path / "config" / "example" / "blueprint"
@@ -427,7 +427,7 @@ def run_sync(render, tmp_path, config="a: 1\n", rsync_out=""):
     else:
         (staging / "config.yaml").write_text(config)
     stub(bin_dir, "podman", 'case "$1" in volume) echo "$DATA";; unshare) shift; exec "$@";; esac')
-    stub(bin_dir, "rsync", 'printf "%s\\n" "$@" > "$ARGS"; [ -z "$RSYNC_OUT" ] || echo "$RSYNC_OUT"')
+    stub(bin_dir, "rsync", "exit 23" if rsync_fails else 'printf "%s\\n" "$@" > "$ARGS"; [ -z "$RSYNC_OUT" ] || echo "$RSYNC_OUT"')
     stub(bin_dir, "chown")
     script = tmp_path / "box-blueprint-sync"
     script.write_text(render("box-blueprint-sync.sh.j2", box_config=str(tmp_path / "config")))
@@ -497,6 +497,28 @@ def test_blueprint_sync_replaces_a_link_and_never_follows_it(render, tmp_path, n
         path = tmp_path / "data" / written
         assert not path.is_symlink() and path.read_text() == "a: 1\n"
     assert outside.read_text() == "keep" if target == "file" else list(outside.iterdir()) == []
+
+
+@pytest.mark.parametrize("name", SYNC_NAMES)
+def test_blueprint_sync_replaces_a_folder_at_its_names(render, tmp_path, name):
+    folder = tmp_path / "data" / name
+    folder.mkdir(parents=True)
+    (folder / "x").write_text("x")
+    assert run_sync(render, tmp_path)[0] == "config.yaml\n"
+    for written in ("config.yaml", ".config.yaml.blueprint"):
+        assert (tmp_path / "data" / written).read_text() == "a: 1\n"
+
+
+def test_blueprint_sync_leaves_no_copy_when_rsync_fails_so_the_retry_prints_again(render, tmp_path):
+    staging = tmp_path / "config" / "example" / "blueprint"
+    staging.mkdir(parents=True)
+    (staging / "SOUL.md").write_text("soul")
+    with pytest.raises(subprocess.CalledProcessError):
+        run_sync(render, tmp_path, rsync_fails=True)
+    assert (tmp_path / "data" / "config.yaml").read_text() == "a: 1\n"
+    assert not (tmp_path / "data" / ".config.yaml.blueprint").exists()
+    assert run_sync(render, tmp_path)[0] == "config.yaml\n"
+    assert (tmp_path / "data" / ".config.yaml.blueprint").read_text() == "a: 1\n"
 
 
 def test_blueprint_sync_without_a_staged_config_writes_neither_file(render, tmp_path):

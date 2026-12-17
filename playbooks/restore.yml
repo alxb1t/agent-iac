@@ -70,10 +70,23 @@
           changed_when: false
 
         # An archive with no copy must not meet the box's old one: the sync then writes the blueprint's config.yaml.
-        # Why: 0007-config-and-restarts design D7.
-        - name: Remove the blueprint's last-synced copy
+        # The copy and config.yaml wait aside, so an import that fails puts both back and the next apply still
+        # finds the saved settings. Why: 0007-config-and-restarts design D7.
+        - name: Set the blueprint's copy and config.yaml aside
           ansible.builtin.command:
-            argv: [podman, unshare, rm, -f, "{{ box_volume.stdout }}/.config.yaml.blueprint"]
+            argv:
+              - podman
+              - unshare
+              - sh
+              - -ec
+              - |
+                cd "$1"
+                rm -rf .aside-config .aside-copy
+                for pair in config.yaml:.aside-config .config.yaml.blueprint:.aside-copy; do
+                  if [ -e "${pair%:*}" ] || [ -L "${pair%:*}" ]; then mv "${pair%:*}" "${pair#*:}"; fi
+                done
+              - sh
+              - "{{ box_volume.stdout }}"
           changed_when: true
 
         - name: Import the archive
@@ -84,6 +97,10 @@
               {{ manifest.image }}:{{ box.version }}
               {{ manifest.restore[1:] | map('replace', '{archive}', box_in_container) | map('quote') | join(' ') }}
           changed_when: true
+
+        - name: Note that the import is done
+          ansible.builtin.set_fact:
+            box_imported: true
 
         # The archive's kb/ has no .git, and the clone runs only into an empty folder.
         - name: Remove the archive's KB
@@ -102,6 +119,30 @@
           ansible.builtin.file:
             path: "{{ box_zip }}"
             state: absent
+
+        # A finished import drops what waited aside; any other end puts the old config.yaml and its copy back, over
+        # whatever a half-done import wrote. Why: 0007-config-and-restarts design D7.
+        - name: Settle the settings set aside
+          ansible.builtin.command:
+            argv:
+              - podman
+              - unshare
+              - sh
+              - -ec
+              - |
+                cd "$1"
+                if [ "$2" = drop ]; then rm -rf .aside-config .aside-copy; exit 0; fi
+                for pair in config.yaml:.aside-config .config.yaml.blueprint:.aside-copy; do
+                  if [ -e "${pair#*:}" ] || [ -L "${pair#*:}" ]; then
+                    rm -rf "${pair%:*}"
+                    mv "${pair#*:}" "${pair%:*}"
+                  fi
+                done
+              - sh
+              - "{{ box_volume.stdout }}"
+              - "{{ 'drop' if box_imported | default(false) else 'back' }}"
+          changed_when: true
+          when: box_volume.stdout | default('') | length > 0
 
         # The old install's .env would shadow the sops secrets; Hermes seeds a template at the next start. In always,
         # so a failed import does not start the agent on it; a run that failed before the stop has no volume path.

@@ -13,28 +13,37 @@ podman unshare sh -c '
   set -eu
   dst=$1
   cd "$2"
+  # A temporary file is made with noclobber, so a name the agent planted is refused, never written through.
+  put() {
+    rm -rf "$2"
+    (set -C; umask 077; cat "$1" > "$2")
+    chown -h 10000:10000 "$2"
+  }
+  fresh=no
   if [ -f config.yaml ] && ! { cmp -s config.yaml "$dst/.config.yaml.blueprint" && [ -e "$dst/config.yaml" ]; }; then
-    rm -f "$dst/.config.yaml.blueprint" "$dst/.config.yaml.sync"
-    cp config.yaml "$dst/.config.yaml.sync"
-    chown 10000:10000 "$dst/.config.yaml.sync"
-    rm -f "$dst/config.yaml"
+    fresh=yes
+    rm -rf "$dst/.config.yaml.blueprint"
+    put config.yaml "$dst/.config.yaml.sync"
+    rm -rf "$dst/config.yaml"
     mv -f "$dst/.config.yaml.sync" "$dst/config.yaml"
     printf "config.yaml\n"
-    rm -f "$dst/.config.yaml.blueprint.sync"
-    cp config.yaml "$dst/.config.yaml.blueprint.sync"
-    chown 10000:10000 "$dst/.config.yaml.blueprint.sync"
-    rm -f "$dst/.config.yaml.blueprint"
-    mv -f "$dst/.config.yaml.blueprint.sync" "$dst/.config.yaml.blueprint"
   fi
   set --
   for f in * .[!.]*; do
     if [ -e "$f" ] && [ "$f" != config.yaml ]; then set -- "$@" "./$f"; fi
   done
-  [ $# -gt 0 ] || exit 0
-  out=$(rsync -a --omit-dir-times --checksum --itemize-changes --no-owner --no-group -- "$@" "$dst/")
-  [ -n "$out" ] || exit 0
-  printf "%s\n" "$out"
-  for f in "$@"; do
-    chown -R 10000:10000 "$dst/$f"
-  done
+  if [ $# -gt 0 ]; then
+    out=$(rsync -a --omit-dir-times --checksum --itemize-changes --no-owner --no-group -- "$@" "$dst/")
+    if [ -n "$out" ]; then
+      printf "%s\n" "$out"
+      for f in "$@"; do
+        chown -R 10000:10000 "$dst/$f"
+      done
+    fi
+  fi
+  # The copy goes last: a failure above leaves none, and the retry writes config.yaml and prints it again.
+  if [ "$fresh" = yes ]; then
+    put config.yaml "$dst/.config.yaml.blueprint.sync"
+    mv -f "$dst/.config.yaml.blueprint.sync" "$dst/.config.yaml.blueprint"
+  fi
 ' sh "$data" "$staging"

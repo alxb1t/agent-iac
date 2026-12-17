@@ -138,16 +138,59 @@ def test_a_failed_local_import_still_drops_the_env_before_the_start():
 def test_restore_syncs_the_blueprint_after_the_import():
     block = task("playbooks/restore.yml", RESTORE_BLOCK)
     steps = names(block["block"])
-    drop, imported = "Remove the blueprint's last-synced copy", "Import the archive"
+    drop, imported = ASIDE, "Import the archive"
     sync, kb = "Copy the blueprint into the volume", "Remove the archive's KB"
     assert steps.index("Read the volume's path") < steps.index(drop) < steps.index(imported)
-    assert steps.index(imported) < steps.index(kb) < steps.index(sync)
-    assert argv(task("playbooks/restore.yml", drop)) == [
-        *("podman", "unshare", "rm", "-f"),
-        "{{ box_volume.stdout }}/.config.yaml.blueprint",
-    ]
+    assert steps.index(imported) < steps.index("Note that the import is done") < steps.index(kb) < steps.index(sync)
     assert task("playbooks/restore.yml", sync)["ansible.builtin.command"] == "/usr/local/bin/box-blueprint-sync"
     assert sync not in names(block["always"])
+
+
+ASIDE, SETTLE = "Set the blueprint's copy and config.yaml aside", "Settle the settings set aside"
+
+
+def run_settle(tmp_path, step, mode=None):
+    """Run a restore step's `sh -ec` script on tmp_path as the volume, e.g. (SETTLE, "back")."""
+    words = argv(task("playbooks/restore.yml", step))
+    assert words[:4] == ["podman", "unshare", "sh", "-ec"]
+    extra = [mode] if mode else []
+    subprocess.run(["sh", "-ec", words[4], "sh", str(tmp_path), *extra], check=True)
+
+
+def fill(tmp_path, live="saved", copy="blueprint"):
+    (tmp_path / "config.yaml").write_text(live)
+    (tmp_path / ".config.yaml.blueprint").write_text(copy)
+
+
+# A failed import leaves the saved settings and their copy where the next apply reads them; a good one drops both.
+# Why: 0007-config-and-restarts design D7; adversarial S1.
+def test_a_failed_import_puts_the_config_and_its_copy_back(tmp_path):
+    fill(tmp_path)
+    run_settle(tmp_path, ASIDE)
+    assert not (tmp_path / "config.yaml").exists() and not (tmp_path / ".config.yaml.blueprint").exists()
+    (tmp_path / "config.yaml").write_text("half-imported")
+    run_settle(tmp_path, SETTLE, "back")
+    assert (tmp_path / "config.yaml").read_text() == "saved"
+    assert (tmp_path / ".config.yaml.blueprint").read_text() == "blueprint"
+    assert sorted(p.name for p in tmp_path.iterdir()) == [".config.yaml.blueprint", "config.yaml"]
+
+
+def test_a_good_import_drops_what_waited_aside(tmp_path):
+    fill(tmp_path)
+    run_settle(tmp_path, ASIDE)
+    (tmp_path / "config.yaml").write_text("from the archive")
+    run_settle(tmp_path, SETTLE, "drop")
+    assert [p.name for p in tmp_path.iterdir()] == ["config.yaml"]
+    assert (tmp_path / "config.yaml").read_text() == "from the archive"
+
+
+def test_the_settling_passes_its_mode_by_whether_the_import_finished():
+    words = argv(task("playbooks/restore.yml", SETTLE))
+    mode = jinja2.Environment().from_string(words[-1])
+    assert mode.render(box_imported=True) == "drop" and mode.render() == "back"
+    assert names(task("playbooks/restore.yml", RESTORE_BLOCK)["always"]).index(SETTLE) < names(
+        task("playbooks/restore.yml", RESTORE_BLOCK)["always"]
+    ).index("Start the box")
 
 
 EXAMPLE = ROOT / "examples" / "box"
