@@ -6,7 +6,7 @@ The upload through a file, then the jurisdiction, then the documents and `0.5.1`
 
 - [x] 1 — the upload through an encrypted file · moderate
 - [x] 2 — the jurisdiction in `backup` · moderate
-- [ ] 3 — the documents and the version 0.5.1 · moderate
+- [x] 3 — the documents and the version 0.5.1 · moderate
 
 ## 1 — the upload through an encrypted file
 
@@ -58,20 +58,20 @@ The upload through a file, then the jurisdiction, then the documents and `0.5.1`
 
 ## 3 — the documents and the version 0.5.1
 
-- [ ] 3.1 In `docs/host.md` § 1, the bucket's creation says a jurisdiction is chosen there, when the bucket is made, and
+- [x] 3.1 In `docs/host.md` § 1, the bucket's creation says a jurisdiction is chosen there, when the bucket is made, and
   that you cannot change it later.
   Verify: `grep -q 'cannot change' docs/host.md` exits `0`.
-- [ ] 3.2 In `docs/host.md` § 1, the `box.yaml` step gives `r2:<account id>.<jurisdiction>/<bucket>` with `eu`, `us` and
+- [x] 3.2 In `docs/host.md` § 1, the `box.yaml` step gives `r2:<account id>.<jurisdiction>/<bucket>` with `eu`, `us` and
   `fedramp`, and an `.eu` example.
   Verify: `grep -q 'r2:<account id>.<jurisdiction>/<bucket>' docs/host.md` exits `0`.
-- [ ] 3.3 In `README.md`'s step on `box.yaml`, `backup` names the optional jurisdiction.
+- [x] 3.3 In `README.md`'s step on `box.yaml`, `backup` names the optional jurisdiction.
   Verify: `grep -q 'jurisdiction' README.md` exits `0`.
-- [ ] 3.4 In `docs/architecture.md`, the comment on `box.yaml`'s `backup` names the optional jurisdiction.
+- [x] 3.4 In `docs/architecture.md`, the comment on `box.yaml`'s `backup` names the optional jurisdiction.
   Verify: `grep -q 'jurisdiction' docs/architecture.md` exits `0`.
-- [ ] 3.5 In `docs/architecture.md`'s *Backups*, the night's archive is encrypted into a file, uploaded with
+- [x] 3.5 In `docs/architecture.md`'s *Backups*, the night's archive is encrypted into a file, uploaded with
   `rclone copyto` and removed ([D1](design.md#d1)).
   Verify: `grep -q 'rclone copyto' docs/architecture.md` exits `0`.
-- [ ] 3.6 In `galaxy.yml`, `version` is `0.5.1`.
+- [x] 3.6 In `galaxy.yml`, `version` is `0.5.1`.
   Verify: `grep -q '^version: 0.5.1$' galaxy.yml` exits `0`.
-- [ ] 3.7 In `examples/box/requirements.yml`, the pin is `v0.5.1`.
+- [x] 3.7 In `examples/box/requirements.yml`, the pin is `v0.5.1`.
   Verify: `grep -q 'version: v0.5.1' examples/box/requirements.yml` exits `0`.

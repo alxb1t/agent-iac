@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `box.yaml`'s `backup` may name a bucket's jurisdiction, `r2:<account-id>.<jurisdiction>/<bucket>` with `eu`, `us` or `fedramp`. Such a bucket has its own endpoint, and the old pattern refused it.
 
+### Changed
+
+- The collection is `0.5.1`; the example pins `v0.5.1`. `README.md`, `docs/host.md` and `docs/architecture.md` name the jurisdiction, and `docs/architecture.md` the upload through a file, so a deployment can follow both fixes.
+
 ### Fixed
 
 - The nightly backup encrypts into a file on the box's disk, uploads it with `rclone copyto` and `no_head`, and removes it when the script exits. R2 refused the `HEAD` after a streamed upload, so no old archive was pruned.

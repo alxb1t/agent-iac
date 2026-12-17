@@ -103,7 +103,7 @@ name: example
 target: example.tailnet.example       # the host, as SSH reaches it
 runtime: hermes                       # names runtimes/hermes.yaml
 version: v2026.10.1                   # the pinned image tag
-backup: r2:0123456789abcdef0123456789abcdef/example-backups  # the client's R2 bucket: r2:<account id>/<bucket>
+backup: r2:0123456789abcdef0123456789abcdef/example-backups  # the client's R2 bucket: r2:<account id>[.<jurisdiction>]/<bucket>
 kb: git@github.com:example/example-kb.git  # optional: the knowledge base, a GitHub SSH URL
 ```
 
@@ -119,8 +119,9 @@ This section decides how a secret reaches the box, and how a backup is proven.
   agent reads only its own env and, with a `kb`, its deploy key.
 
 **Backups: an encrypted archive in the client's bucket.**
-- At 04:00, cron runs the manifest's `backup` in the running container, encrypts the zip with `age` to the keys of
-  `.sops.yaml`, and uploads it with `rclone` to the R2 bucket in `box.yaml`. The agent keeps running.
+- At 04:00, cron runs the manifest's `backup` in the running container, and `age` encrypts the zip to the keys of
+  `.sops.yaml`, into a file on the box's disk. `rclone copyto` uploads that file to the R2 bucket in `box.yaml`, and
+  the script removes it when it exits. The agent keeps running.
 - The box keeps its newest five archives. The bucket's lock rule refuses to delete one younger than four days, and
   the box's token cannot lift it, so a compromised box cannot erase the newest nights.
 - A restore is one step, from the operator's or the client's machine: fetch, decrypt there, stop, import with the
