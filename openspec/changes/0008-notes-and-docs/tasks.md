@@ -5,7 +5,7 @@ The phases: the shell's notes reach git-hook, the skill and the soul, the bootst
 ## Progress
 
 - [x] 1 — the shell's notes reach git-hook · moderate
-- [ ] 2 — the skill and the words of `SOUL.md` · moderate
+- [x] 2 — the skill and the words of `SOUL.md` · moderate
 - [ ] 3 — the bootstrap on a poor network · moderate
 - [ ] 4 — the documents, the card and the version 0.5.3 · moderate
 
@@ -24,11 +24,11 @@ The phases: the shell's notes reach git-hook, the skill and the soul, the bootst
 
 ## 2 — the skill and the words of `SOUL.md`
 
-- [ ] 2.1 In `blueprints/base/config.yaml` add `skills.external_dirs` with the folder of [D4](design.md#d4), under the `plugins` block.
+- [x] 2.1 In `blueprints/base/config.yaml` add `skills.external_dirs` with the folder of [D4](design.md#d4), under the `plugins` block.
   Verify: `grep -q 'optional-skills/research/llm-wiki' blueprints/base/config.yaml` exits `0`.
-- [ ] 2.2 In `blueprints/base/SOUL.md` and `examples/box/blueprint/SOUL.md` replace the paragraph on the KB with the one of [D5](design.md#d5); the first lines of each file stay.
+- [x] 2.2 In `blueprints/base/SOUL.md` and `examples/box/blueprint/SOUL.md` replace the paragraph on the KB with the one of [D5](design.md#d5); the first lines of each file stay.
   Verify: `grep -q 'Markdown file' blueprints/base/SOUL.md` exits `0`, and `grep -q 'Markdown file' examples/box/blueprint/SOUL.md` exits `0`.
-- [ ] 2.3 Create `tests/test_blueprint.py` per the [Tests](design.md#tests) table: the base `config.yaml` enables `git-hook` then `kb-shell` and lists the skill's folder, and each `SOUL.md` holds the words of [D5](design.md#d5), each with a twin on a text that lacks one.
+- [x] 2.3 Create `tests/test_blueprint.py` per the [Tests](design.md#tests) table: the base `config.yaml` enables `git-hook` then `kb-shell` and lists the skill's folder, and each `SOUL.md` holds the words of [D5](design.md#d5), each with a twin on a text that lacks one.
   Verify: `uv run pytest -q tests/test_blueprint.py` exits `0`.
 
 ## 3 — the bootstrap on a poor network

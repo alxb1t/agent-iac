@@ -6,3 +6,6 @@ plugins:
   enabled:
     - git-hook
     - kb-shell
+skills:
+  external_dirs:
+    - /opt/hermes/optional-skills/research/llm-wiki
