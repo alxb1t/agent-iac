@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The blueprint sync compares `config.yaml` with the copy it wrote last, `.config.yaml.blueprint` in the volume, so a setting Hermes or the agent saves survives `apply` until the blueprint's `config.yaml` changes. A second `apply` no longer copies the file back and restarts the box.
 - A stop gives the agent time to end an answer. The manifest sets `S6_SERVICES_GRACETIME` to 60 s, and the quadlet sets `StopTimeout=75` and `TimeoutStopSec=100`; the image's s6 gave 3 s and killed the gateway, whatever Podman waited. A test holds the order of the three.
-- `restore` removes the box's `.config.yaml.blueprint` before the import and runs the box's blueprint sync after it, so a migrated box starts on the blueprint's `config.yaml` and `SOUL.md`. The zip's removal is the first task of `always:`, so a failed removal of the env no longer leaves the zip on the box.
+- `restore` removes the box's `.config.yaml.blueprint` before the import and runs the box's blueprint sync after it, so a migrated box starts on the blueprint's `config.yaml` and `SOUL.md`. After a restore that fails, the next `apply` writes the blueprint's `config.yaml`. The zip's removal is the first task of `always:`, so a failed removal of the env no longer leaves the zip on the box.
 
 ## [0.5.1] - 2026-12-17
 

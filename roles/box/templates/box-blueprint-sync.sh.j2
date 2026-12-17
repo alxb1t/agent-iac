@@ -44,6 +44,8 @@ podman unshare sh -c '
   # The copy goes last: a failure above leaves none, and the retry writes config.yaml and prints it again.
   if [ "$fresh" = yes ]; then
     put config.yaml "$dst/.config.yaml.blueprint.sync"
+    # Again: the agent may have put a link to a folder here while rsync ran, and mv would move the file into it.
+    rm -rf "$dst/.config.yaml.blueprint"
     mv -f "$dst/.config.yaml.blueprint.sync" "$dst/.config.yaml.blueprint"
   fi
 ' sh "$data" "$staging"

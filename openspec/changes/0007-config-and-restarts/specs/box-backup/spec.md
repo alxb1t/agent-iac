@@ -6,7 +6,9 @@ remove `.config.yaml.blueprint` from the blueprint mount, import the archive int
 `restore` command, run the box's installed blueprint sync, and start the service. When `box.yaml` sets `kb`, it SHALL
 then replace `kb` under the blueprint mount with a fresh clone. No other step SHALL be needed for the agent to resume
 with its previous state. An archive that holds no `.config.yaml.blueprint`, a hand-installed Hermes's or a box's own
-from before this sync existed, gets the blueprint's `config.yaml` in place of its own. The decrypted archive SHALL be removed from both machines at the end, the copy on the box
+from before this sync existed, gets the blueprint's `config.yaml` in place of its own.
+A restore that fails or is cut off after that removal leaves no `.config.yaml.blueprint`, so the next `apply` or
+`restore` writes the blueprint's `config.yaml`, and the settings saved in the box's own are lost. The decrypted archive SHALL be removed from both machines at the end, the copy on the box
 first among the steps that run after a failure. It SHALL print the archive's name before the download, and SHALL stop
 when the newest archive is dated after the time of the machine running it, unless the archive is named. Given
 `box_archive_file`, an absolute path on the machine running it, `restore` SHALL take that file instead of the bucket:
@@ -47,6 +49,10 @@ when the import fails; a `.zip.age`, a box's own archive, SHALL keep its `.env`.
 #### Scenario: A failed migration does not start on the old secrets
 - **WHEN** `restore` runs with `box_archive_file` naming a `.zip` and the import fails after writing `.env`
 - **THEN** the run fails, and the agent starts without that `.env`
+
+#### Scenario: A failed import falls back to the blueprint's config
+- **WHEN** the import of a `restore` fails, whether or not it wrote `/opt/data/config.yaml`, and `apply` runs after it
+- **THEN** `/opt/data/config.yaml` is the blueprint's, and the box restarts on it
 
 #### Scenario: A failed clean-up step still removes the zip
 - **WHEN** `restore` runs with `box_archive_file` naming a `.zip` and the removal of `.env` fails

@@ -138,105 +138,24 @@ def test_a_failed_local_import_still_drops_the_env_before_the_start():
 def test_restore_syncs_the_blueprint_after_the_import():
     block = task("playbooks/restore.yml", RESTORE_BLOCK)
     steps = names(block["block"])
-    drop, imported = ASIDE, "Import the archive"
+    drop, imported = "Remove the blueprint's last-synced copy", "Import the archive"
     sync, kb = "Copy the blueprint into the volume", "Remove the archive's KB"
     assert steps.index("Read the volume's path") < steps.index(drop) < steps.index(imported)
-    assert steps.index(imported) < steps.index("Note that the import is done") < steps.index(kb) < steps.index(sync)
+    assert steps.index(imported) < steps.index(kb) < steps.index(sync)
+    assert argv(task("playbooks/restore.yml", drop)) == [
+        *("podman", "unshare", "rm", "-rf"),
+        "{{ box_volume.stdout }}/.config.yaml.blueprint",
+    ]
     assert task("playbooks/restore.yml", sync)["ansible.builtin.command"] == "/usr/local/bin/box-blueprint-sync"
     assert sync not in names(block["always"])
 
 
-ASIDE, SETTLE = "Set the blueprint's copy and config.yaml aside", "Settle the settings set aside"
-
-
-def run_settle(tmp_path, step, mode=None):
-    """Run a restore step's `sh -ec` script on tmp_path as the volume, e.g. (SETTLE, "back")."""
-    words = argv(task("playbooks/restore.yml", step))
-    assert words[:4] == ["podman", "unshare", "sh", "-ec"]
-    extra = [mode] if mode else []
-    subprocess.run(["sh", "-ec", words[4], "sh", str(tmp_path), *extra], check=True)
-
-
-def fill(tmp_path, live="saved", copy="blueprint"):
-    (tmp_path / "config.yaml").write_text(live)
-    (tmp_path / ".config.yaml.blueprint").write_text(copy)
-
-
-# A failed import leaves the saved settings and their copy where the next apply reads them; a good one drops both.
-# Why: 0007-config-and-restarts design D7; adversarial S1.
-def test_a_failed_import_puts_the_config_and_its_copy_back(tmp_path):
-    fill(tmp_path)
-    run_settle(tmp_path, ASIDE)
-    assert not (tmp_path / "config.yaml").exists() and not (tmp_path / ".config.yaml.blueprint").exists()
-    (tmp_path / "config.yaml").write_text("half-imported")
-    run_settle(tmp_path, SETTLE, "back")
-    assert (tmp_path / "config.yaml").read_text() == "saved"
-    assert (tmp_path / ".config.yaml.blueprint").read_text() == "blueprint"
-    assert sorted(p.name for p in tmp_path.iterdir()) == [".config.yaml.blueprint", "config.yaml"]
-
-
-# A run cut off before `always:` leaves both aside; the next run must put them back, not delete them: adversarial S6.
-def test_a_second_aside_keeps_what_a_cut_off_run_left(tmp_path):
-    fill(tmp_path)
-    run_settle(tmp_path, ASIDE)
-    run_settle(tmp_path, ASIDE)
-    (tmp_path / "config.yaml").write_text("half-imported")
-    run_settle(tmp_path, SETTLE, "back")
-    assert (tmp_path / "config.yaml").read_text() == "saved"
-    assert (tmp_path / ".config.yaml.blueprint").read_text() == "blueprint"
-
-
-# An apply ends a cut-off restore: the aside files go back before any new save, so a later failed restore ends on the
-# newer settings, not the old ones. Why: adversarial S8.
-def test_an_apply_puts_back_what_a_cut_off_restore_left_aside(tmp_path):
-    vol, bin_dir = tmp_path / "vol", tmp_path / "bin"
-    vol.mkdir()
-    bin_dir.mkdir()
-    fake = bin_dir / "podman"
-    fake.write_text('#!/bin/sh\nif [ "$1" = volume ]; then echo "$VOL"; fi\n')
-    fake.chmod(0o755)
-    fill(vol)
-    run_settle(vol, ASIDE)  # the restore is cut off here
-    words = argv(task("roles/box/tasks/box.yml", "Put back settings a cut-off restore left aside"))
-    assert words[:4] == ["podman", "unshare", "sh", "-ec"]
-    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "VOL": str(vol)}
-    apply = ["sh", "-ec", words[4], "sh", "box-data", "{{ .Mountpoint }}"]
-    out = subprocess.run(apply, check=True, env=env, capture_output=True, text=True).stdout
-    assert out and (vol / "config.yaml").read_text() == "saved"
-    (vol / "config.yaml").write_text("new save")
-    subprocess.run(apply, check=True, env=env, capture_output=True, text=True)
-    run_settle(vol, ASIDE)
-    (vol / "config.yaml").write_text("half-imported")
-    run_settle(vol, SETTLE, "back")
-    assert (vol / "config.yaml").read_text() == "new save"
-    assert not (vol / ".aside-config").exists()
-    # With nothing aside, the step says nothing, so the apply is not marked changed.
-    again = subprocess.run(apply, check=True, env=env, capture_output=True, text=True).stdout
-    assert again == ""
-
-
-def test_the_put_back_runs_before_the_blueprint_sync():
-    box = task("roles/box/tasks/box.yml", "Run as the box user, on its bus")
-    steps = names(box["block"])
-    assert steps.index("Put back settings a cut-off restore left aside") < steps.index("Copy the blueprint into the volume")
-
-
-def test_a_good_import_drops_what_waited_aside(tmp_path):
-    fill(tmp_path)
-    run_settle(tmp_path, ASIDE)
-    (tmp_path / "config.yaml").write_text("from the archive")
-    run_settle(tmp_path, SETTLE, "drop")
-    assert [p.name for p in tmp_path.iterdir()] == ["config.yaml"]
-    assert (tmp_path / "config.yaml").read_text() == "from the archive"
-
-
-def test_the_settling_passes_its_mode_by_whether_the_import_finished():
-    words = argv(task("playbooks/restore.yml", SETTLE))
-    mode = jinja2.Environment().from_string(words[-1])
-    assert mode.render(box_imported=True) == "drop" and mode.render() == "back"
-    assert names(task("playbooks/restore.yml", RESTORE_BLOCK)["always"]).index(SETTLE) < names(
-        task("playbooks/restore.yml", RESTORE_BLOCK)["always"]
-    ).index("Start the box")
+# A copy put back after a failed import could vouch for a config.yaml the import half wrote, and no apply would repair
+# it; with no copy, the next apply writes the blueprint's. Why: 0007-config-and-restarts design D12.
+def test_restore_never_writes_the_last_synced_copy_back():
+    block = task("playbooks/restore.yml", RESTORE_BLOCK)
+    touching = [t["name"] for t in walk([block]) if ".config.yaml.blueprint" in str({**t, "block": 0, "always": 0})]
+    assert touching == ["Remove the blueprint's last-synced copy"]
 
 
 EXAMPLE = ROOT / "examples" / "box"

@@ -44,6 +44,7 @@ Non-Goals: see `## Not in this change` of the [proposal](proposal.md).
 | [D9](#d9) | `docs/host.md` § 7 says the migration puts the blueprint's `config.yaml` and `SOUL.md` in place of the old install's, so a setting to keep goes into the deployment's `blueprint/` first | it is what happened at the next apply already, and nothing said so | none |
 | [D10](#d10) | the collection is `0.5.2` in `galaxy.yml`, and the example's `requirements.yml` pins `v0.5.2`; `pyproject.toml` and `uv.lock` are the release's | the person's word for the version; the release moved `pyproject.toml` and `uv.lock` in `0.5.1` | none |
 | [D11](#d11) | the sync compares with `cmp -s`, writes `config.yaml` and its copy with `cp` to a temporary name beside the target, `rm -f` of the target and `mv -f` into its place, and prints `config.yaml` whenever it writes | `rm -f` removes a link and `mv -f` onto a link to a folder would move the file into it; `cp` onto a link follows it; the tools are POSIX, so a test runs the real script; printing on every write keeps the restart whenever a retry finds the live file already equal | `rsync` for `config.yaml` and its copy (a test needs a real `rsync`) |
+| [D12](#d12) | a restore that fails, or is cut off, after the removal of the copy leaves it removed: the next `apply` writes the blueprint's `config.yaml`, and the settings saved in the box's own are lost. Nothing is set aside, and nothing is put back | the import may have half written `config.yaml`, with no plugin enabled, and only a missing copy makes the next `apply` repair it; up to `0.5.1` every `apply` overwrote the file so. The loss is accepted, and the documents say it. Three rounds of a put-back each opened a new loss, or a race with the agent (converge S6, S8, S9, S10) | setting `config.yaml` and its copy aside and putting them back (files that outlive a cut-off run, and moves in a folder a running agent writes) |
 
 ### D1
 
@@ -106,6 +107,14 @@ The order of `always:` becomes the zip's removal, the env's removal, the start. 
 
 A missing copy is a write of both files, whether or not the live file already equals the staged one: a retry after an interruption then still prints, and the box restarts.
 
+### D12
+
+```
+ import fails, or the run is cut off ──▶ no copy ──▶ next apply or restore: blueprint's config.yaml, copy, restart
+```
+
+The removal is one `rm -rf` of one name, with the service stopped. No state outlives the run but the missing copy, which every sync already repairs.
+
 ## Tests
 
 The plan to `T1`–`T6`: every new test is a unit test of a script or a YAML file; none is end-to-end.
@@ -127,6 +136,7 @@ Added to `tests/test_templates.py`, each running the rendered `box-blueprint-syn
 | no staged `config.yaml` | the script exits 0, writes neither file and hands `rsync` the other entries |
 | an interrupted sync | the new `config.yaml` with no copy: both files are written again and `config.yaml` is printed |
 | the other entries | `rsync` is handed `./SOUL.md` and never `./config.yaml` |
+| a link planted in the gap | a link put at a temporary name right after its removal is refused and what it points at is unchanged; one put at the copy's name while `rsync` runs is replaced |
 | the stop times | the grace, `StopTimeout` and `TimeoutStopSec` differ by 10 s or more, in order; a twin on swapped values names the fault |
 
 Changed, not removed (`T5` has nothing to delete): the needles of `box.container.j2` and `box-blueprint-sync.sh.j2`, and in `tests/test_plays.py` the restore tests that read *Read the volume's path* and the order of `always:`. Added to `tests/test_plays.py`: the order of the copy's removal, the import and the sync, and the order of the zip's removal, the env's removal and the start.
@@ -142,6 +152,7 @@ None.
 - A deployment that relied on the overwrite to undo a setting must edit its `blueprint/config.yaml`: [D3](#d3), said in the documents.
 - The first `apply` on `0.5.2` restarts the box once: the quadlet and the manifest's environment change, and the copy is new. A box at `0.5.1` whose live `config.yaml` Hermes has rewritten gets the blueprint's file back once.
 - An archive taken before `0.5.2` holds no copy, so a restore of it puts the blueprint's `config.yaml` in place of the archive's: the settings that archive saved are not kept. An archive taken after a `0.5.2` sync keeps them, while the blueprint is unchanged. [RESTORE.md](../../../examples/box/RESTORE.md) says so.
+- A failed restore costs the settings saved in `config.yaml` at the next `apply`: [D12](#d12), accepted, said in the documents.
 - A stop of an idle agent takes about 6 s, as today; only a stop during an answer waits longer, up to 60 s.
 - The sync tests need `cmp`, `cp`, `mv` and `rm` on `PATH`, which Debian and macOS hold.
 - Between the `rm -f` of a name and the `mv -f` into it, the agent, which writes in the same folder, can plant a link to a folder there, and the file lands in that folder. The agent already owns the folder and `config.yaml`, so the gap gives it nothing it lacks; it is accepted.

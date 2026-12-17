@@ -126,8 +126,9 @@ This section decides how a secret reaches the box, and how a backup is proven.
 - The box keeps its newest five archives. The bucket's lock rule refuses to delete one younger than four days, and
   the box's token cannot lift it, so a compromised box cannot erase the newest nights.
 - A restore is one step, from the operator's or the client's machine: fetch, decrypt there, stop, import with the
-  manifest's `restore`, start. The box's `.config.yaml.blueprint` and `config.yaml` wait aside during the import, back in place if it fails, and the blueprint sync
-  runs after it, so the blueprint's `config.yaml` and `SOUL.md` land. By hand, it is `age -d` and `hermes import`: the example's
+  manifest's `restore`, start. The box's `.config.yaml.blueprint` is removed before the import and the blueprint sync
+  runs after it, so the blueprint's `config.yaml` and `SOUL.md` land. After a failed restore the next `apply` writes
+  the blueprint's `config.yaml`, so the settings saved in it are lost. By hand, it is `age -d` and `hermes import`: the example's
   [RESTORE.md](../examples/box/RESTORE.md). A local archive, `.zip` or `.zip.age`, takes the same path with
   `make migrate ZIP=<path>`. A `.zip`'s `.env` is removed after the import, so the secrets come from sops: that is how
   a hand-installed Hermes moves into a box, per section 7 of the [host checklist](host.md). A `.zip.age` is a box's

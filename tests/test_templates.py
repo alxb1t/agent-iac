@@ -3,6 +3,7 @@
 import re
 import shlex
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -416,7 +417,7 @@ def test_blueprint_sync_hands_rsync_local_names(render, tmp_path):
     assert "./notes:2026.md" in args.read_text().splitlines()
 
 
-def run_sync(render, tmp_path, config="a: 1\n", rsync_out="", rsync_fails=False):
+def run_sync(render, tmp_path, config="a: 1\n", rsync_out="", rsync_fails=False, rsync_does=":"):
     """Run the rendered blueprint sync on tmp_path's volume, e.g. a first run → ("config.yaml\\n", [])."""
     bin_dir, data = tmp_path / "bin", tmp_path / "data"
     staging = tmp_path / "config" / "example" / "blueprint"
@@ -427,7 +428,8 @@ def run_sync(render, tmp_path, config="a: 1\n", rsync_out="", rsync_fails=False)
     else:
         (staging / "config.yaml").write_text(config)
     stub(bin_dir, "podman", 'case "$1" in volume) echo "$DATA";; unshare) shift; exec "$@";; esac')
-    stub(bin_dir, "rsync", "exit 23" if rsync_fails else 'printf "%s\\n" "$@" > "$ARGS"; [ -z "$RSYNC_OUT" ] || echo "$RSYNC_OUT"')
+    logs = 'printf "%s\\n" "$@" > "$ARGS"; [ -z "$RSYNC_OUT" ] || echo "$RSYNC_OUT"'
+    stub(bin_dir, "rsync", "exit 23" if rsync_fails else f"{rsync_does}; {logs}")
     stub(bin_dir, "chown")
     script = tmp_path / "box-blueprint-sync"
     script.write_text(render("box-blueprint-sync.sh.j2", box_config=str(tmp_path / "config")))
@@ -507,6 +509,44 @@ def test_blueprint_sync_replaces_a_folder_at_its_names(render, tmp_path, name):
     assert run_sync(render, tmp_path)[0] == "config.yaml\n"
     for written in ("config.yaml", ".config.yaml.blueprint"):
         assert (tmp_path / "data" / written).read_text() == "a: 1\n"
+
+
+def plant_once(bin_dir, name, after, link, outside):
+    """Stub `name` to act as itself, then plant `link` → `outside` the first time `after` is its last argument."""
+    real = next(p for p in ("/bin", "/usr/bin") if (Path(p) / name).exists())
+    stub(
+        bin_dir,
+        name,
+        f'{real}/{name} "$@"; for last; do :; done\n'
+        f'if [ "$last" = "{after}" ] && [ ! -e "{bin_dir}/planted" ]; then\n'
+        f'  : > "{bin_dir}/planted"; ln -s "{outside}" "{link}"\nfi',
+    )
+
+
+# The agent owns the folder and may plant a link the moment a name is removed: adversarial S2.
+@pytest.mark.parametrize("name", [".config.yaml.sync", ".config.yaml.blueprint.sync"])
+def test_blueprint_sync_refuses_a_link_planted_after_the_removal(render, tmp_path, name):
+    (tmp_path / "bin").mkdir()
+    outside, temporary = tmp_path / "outside", tmp_path / "data" / name
+    outside.write_text("keep")
+    plant_once(tmp_path / "bin", "rm", temporary, temporary, outside)
+    with pytest.raises(subprocess.CalledProcessError):
+        run_sync(render, tmp_path)
+    assert (tmp_path / "bin" / "planted").exists() and outside.read_text() == "keep"
+    assert run_sync(render, tmp_path)[0] == "config.yaml\n"
+    assert outside.read_text() == "keep"
+
+
+# The same, with a link to a folder at the copy's name while rsync runs: adversarial S7.
+def test_blueprint_sync_replaces_a_link_planted_while_rsync_runs(render, tmp_path):
+    staging, outside = tmp_path / "config" / "example" / "blueprint", tmp_path / "outside"
+    staging.mkdir(parents=True)
+    outside.mkdir()
+    (staging / "SOUL.md").write_text("soul")
+    copy = tmp_path / "data" / ".config.yaml.blueprint"
+    assert run_sync(render, tmp_path, rsync_does=f'ln -s "{outside}" "{copy}"')[0] == "config.yaml\n"
+    assert list(outside.iterdir()) == []
+    assert not copy.is_symlink() and copy.read_text() == "a: 1\n"
 
 
 def test_blueprint_sync_leaves_no_copy_when_rsync_fails_so_the_retry_prints_again(render, tmp_path):

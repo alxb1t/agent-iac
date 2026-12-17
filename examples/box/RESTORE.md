@@ -19,7 +19,8 @@ or once the client has bootstrapped a re-flashed Pi with their own key.
 2. Run `make restore`. It downloads the newest archive, decrypts it on your machine, stops the agent, imports the
    archive, runs the blueprint's sync, starts the agent again and, with `kb:`, clones the knowledge base afresh. The
    decrypted copy is removed from your machine and from the box. An archive taken before `0.5.2` has no copy of the
-   blueprint's `config.yaml`, so the blueprint's file replaces the archive's own.
+   blueprint's `config.yaml`, so the blueprint's file replaces the archive's own. When a restore fails, run it again: the
+   next `make apply` would otherwise put the blueprint's `config.yaml` in place, without the settings saved in it.
 
 `make status` names the newest archive. To restore an older one, name it:
 

@@ -17,8 +17,9 @@ A deployment's own `blueprint/config.yaml` or `SOUL.md` replaces the base file w
 `plugins.enabled`, or the KB is never pushed, and keep the base `SOUL.md`'s paragraph naming `/opt/data/kb`.
 
 A setting the agent or the dashboard saves in `config.yaml` survives `apply` until the blueprint's `config.yaml`
-changes; that replaces the file whole. To undo a saved setting, edit the deployment's `blueprint/config.yaml`. Reload an open dashboard page after an `apply` that changed
-`config.yaml`: a save from the stale page can write the old file back, and no later `apply` repairs it.
+changes; that replaces the file whole. To undo a saved setting, edit the deployment's `blueprint/config.yaml`. Reload
+an open dashboard page after an `apply` that changed `config.yaml`: a save from the stale page can write the old file
+back, and no later `apply` repairs it. A restore that fails loses the saved settings at the next `apply`.
 
 ## 1 — The operator: the KB repo and its deploy key
 
