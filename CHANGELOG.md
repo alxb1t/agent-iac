@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-17
+
+Gate: local 0m11s · CI not read under mf-ship · 0.5.0: none
+
 ### Added
 
 - `box.yaml`'s `backup` may name a bucket's jurisdiction, `r2:<account-id>.<jurisdiction>/<bucket>` with `eu`, `us` or `fedramp`. Such a bucket has its own endpoint, and the old pattern refused it.

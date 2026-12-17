@@ -27,8 +27,10 @@ Every name the manifest's `env` lists SHALL be present in the decrypted file, pl
 ### Requirement: box.yaml holds five fields and an optional kb
 A `box.yaml` SHALL contain the keys `name`, `target`, `runtime`, `version` and `backup`, each a non-empty string,
 and MAY contain `kb`. No other key SHALL be accepted. `name` SHALL match `^[a-z][a-z0-9-]{1,31}$`. `runtime` SHALL
-name a manifest shipped by the collection. `backup` SHALL be an R2 bucket of the form `r2:<account-id>/<bucket>`,
-the account id 32 lowercase hex digits. `kb`, when present, SHALL be a GitHub SSH URL of the form
+name a manifest shipped by the collection. `backup` SHALL be an R2 bucket of the form `r2:<account-id>/<bucket>` or
+`r2:<account-id>.<jurisdiction>/<bucket>`, the account id 32 lowercase hex digits and the jurisdiction `eu`, `us` or
+`fedramp`. With a jurisdiction, the bucket SHALL be reached at
+`<account-id>.<jurisdiction>.r2.cloudflarestorage.com`. `kb`, when present, SHALL be a GitHub SSH URL of the form
 `git@github.com:<owner>/<repo>.git`.
 
 #### Scenario: A valid box.yaml is accepted
@@ -49,6 +51,14 @@ the account id 32 lowercase hex digits. `kb`, when present, SHALL be a GitHub SS
 
 #### Scenario: A restic URL is refused
 - **WHEN** `backup` is `sftp:backup@example-nas:/srv/restic/example`
+- **THEN** `apply` stops before touching the host, naming `backup`
+
+#### Scenario: A bucket with a jurisdiction is accepted
+- **WHEN** `backup` is `r2:<account-id>.eu/<bucket>`
+- **THEN** `apply` proceeds, and the box's remote is `<account-id>.eu.r2.cloudflarestorage.com`
+
+#### Scenario: An unknown jurisdiction is refused
+- **WHEN** `backup` is `r2:<account-id>.de/<bucket>`
 - **THEN** `apply` stops before touching the host, naming `backup`
 
 ### Requirement: A runtime manifest holds eight fields
