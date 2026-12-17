@@ -20,8 +20,11 @@ NEEDLES = {
         "Exec=gateway run",
         "AutoUpdate=none",
         "Restart=always",
+        "StopTimeout=75",
+        "TimeoutStopSec=100",
         'Environment="HERMES_DASHBOARD=1"',
         'Environment="GIT_HOOK_ROOTS=/opt/data/kb"',
+        'Environment="S6_SERVICES_GRACETIME=60000"',
         "PublishPort=100.64.0.1:9119:9119",
     ],
     "rclone.env.j2": [
@@ -128,6 +131,27 @@ def test_quadlet_without_kb_has_no_kb_line(render):
     text = render("box.container.j2")
     assert missing(text, KB_LINES) == KB_LINES
     assert "GIT_SSH_COMMAND" not in text
+
+
+STOP_GAP = 10
+
+
+def stop_gaps(text):
+    """Return the stop-time pairs less than 10 s apart, e.g. StopTimeout 100 over TimeoutStopSec 75 → ["StopTimeout, TimeoutStopSec"]."""
+    grace = int(re.search(r'"S6_SERVICES_GRACETIME=(\d+)"', text).group(1)) / 1000
+    stop = int(re.search(r"^StopTimeout=(\d+)$", text, re.M).group(1))
+    kill = int(re.search(r"^TimeoutStopSec=(\d+)$", text, re.M).group(1))
+    pairs = [("S6_SERVICES_GRACETIME", grace, "StopTimeout", stop), ("StopTimeout", stop, "TimeoutStopSec", kill)]
+    return [f"{low}, {high}" for low, a, high, b in pairs if b - a < STOP_GAP]
+
+
+def test_the_stop_times_are_in_order_and_ten_seconds_apart(render):
+    assert stop_gaps(render("box.container.j2")) == []
+
+
+def test_stop_gap_check_names_the_pair_swapped_out_of_order(render):
+    text = render("box.container.j2").replace("StopTimeout=75", "StopTimeout=100").replace("TimeoutStopSec=100", "TimeoutStopSec=75")
+    assert stop_gaps(text) == ["StopTimeout, TimeoutStopSec"]
 
 
 def github_ssh_options(text):

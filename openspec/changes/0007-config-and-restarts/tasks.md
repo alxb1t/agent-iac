@@ -5,7 +5,7 @@ The phases: the sync compares `config.yaml` with its last-synced copy, the stop 
 ## Progress
 
 - [x] 1 — the config compared with its last-synced copy · moderate
-- [ ] 2 — the time to stop · moderate
+- [x] 2 — the time to stop · moderate
 - [ ] 3 — the blueprint after an import, and the zip removed first · moderate
 - [ ] 4 — the documents and the version 0.5.2 · moderate
 
@@ -20,11 +20,11 @@ The phases: the sync compares `config.yaml` with its last-synced copy, the stop 
 
 ## 2 — the time to stop
 
-- [ ] 2.1 Add `S6_SERVICES_GRACETIME: "60000"` under `environment:` in `runtimes/hermes.yaml`, per [D5](design.md#d5).
+- [x] 2.1 Add `S6_SERVICES_GRACETIME: "60000"` under `environment:` in `runtimes/hermes.yaml`, per [D5](design.md#d5).
   Verify: `grep -q 'S6_SERVICES_GRACETIME: "60000"' runtimes/hermes.yaml` exits `0`.
-- [ ] 2.2 In `roles/box/templates/box.container.j2` add `StopTimeout=75` after `AutoUpdate=none` and `TimeoutStopSec=100` after `RestartSec=5`.
+- [x] 2.2 In `roles/box/templates/box.container.j2` add `StopTimeout=75` after `AutoUpdate=none` and `TimeoutStopSec=100` after `RestartSec=5`.
   Verify: `grep -q '^StopTimeout=75$' roles/box/templates/box.container.j2` exits `0`, and `grep -q '^TimeoutStopSec=100$' roles/box/templates/box.container.j2` exits `0`.
-- [ ] 2.3 In `tests/test_templates.py` add `StopTimeout=75`, `TimeoutStopSec=100` and `Environment="S6_SERVICES_GRACETIME=60000"` to the `box.container.j2` needles. Add the helper `stop_gaps`, the test of [D6](design.md#d6) over the rendered quadlet, and its twin on swapped values.
+- [x] 2.3 In `tests/test_templates.py` add `StopTimeout=75`, `TimeoutStopSec=100` and `Environment="S6_SERVICES_GRACETIME=60000"` to the `box.container.j2` needles. Add the helper `stop_gaps`, the test of [D6](design.md#d6) over the rendered quadlet, and its twin on swapped values.
   Verify: `grep -q 'stop_gaps' tests/test_templates.py` exits `0`, and `uv run pytest -q tests/test_templates.py tests/test_box_schema.py` exits `0`.
 
 ## 3 — the blueprint after an import, and the zip removed first
