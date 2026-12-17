@@ -175,6 +175,17 @@ def test_a_failed_import_puts_the_config_and_its_copy_back(tmp_path):
     assert sorted(p.name for p in tmp_path.iterdir()) == [".config.yaml.blueprint", "config.yaml"]
 
 
+# A run cut off before `always:` leaves both aside; the next run must put them back, not delete them: adversarial S6.
+def test_a_second_aside_keeps_what_a_cut_off_run_left(tmp_path):
+    fill(tmp_path)
+    run_settle(tmp_path, ASIDE)
+    run_settle(tmp_path, ASIDE)
+    (tmp_path / "config.yaml").write_text("half-imported")
+    run_settle(tmp_path, SETTLE, "back")
+    assert (tmp_path / "config.yaml").read_text() == "saved"
+    assert (tmp_path / ".config.yaml.blueprint").read_text() == "blueprint"
+
+
 def test_a_good_import_drops_what_waited_aside(tmp_path):
     fill(tmp_path)
     run_settle(tmp_path, ASIDE)

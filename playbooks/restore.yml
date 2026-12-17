@@ -71,7 +71,8 @@
 
         # An archive with no copy must not meet the box's old one: the sync then writes the blueprint's config.yaml.
         # The copy and config.yaml wait aside, so an import that fails puts both back and the next apply still
-        # finds the saved settings. Why: 0007-config-and-restarts design D7.
+        # finds the saved settings. A run cut off before `always:` leaves them aside: they go back first, never
+        # deleted. Why: 0007-config-and-restarts design D7; adversarial S6.
         - name: Set the blueprint's copy and config.yaml aside
           ansible.builtin.command:
             argv:
@@ -81,7 +82,12 @@
               - -ec
               - |
                 cd "$1"
-                rm -rf .aside-config .aside-copy
+                for pair in config.yaml:.aside-config .config.yaml.blueprint:.aside-copy; do
+                  if [ -e "${pair#*:}" ] || [ -L "${pair#*:}" ]; then
+                    rm -rf "${pair%:*}"
+                    mv "${pair#*:}" "${pair%:*}"
+                  fi
+                done
                 for pair in config.yaml:.aside-config .config.yaml.blueprint:.aside-copy; do
                   if [ -e "${pair%:*}" ] || [ -L "${pair%:*}" ]; then mv "${pair%:*}" "${pair#*:}"; fi
                 done
