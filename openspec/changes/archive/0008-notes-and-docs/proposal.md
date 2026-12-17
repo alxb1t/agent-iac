@@ -1,5 +1,6 @@
 ---
 bump: patch
+version: v0.5.3
 after: [0007-config-and-restarts]
 debt: [0000-U1]
 ---
