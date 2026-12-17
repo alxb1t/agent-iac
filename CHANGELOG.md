@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-17
+
+Gate: local 0m18s · CI not read under mf-ship · 0.5.1: local 0m11s · CI not read under mf-ship
+
+### Changed
+
+- The collection is `0.5.2`; the example pins `v0.5.2`. `docs/host.md`, `docs/kb.md`, `docs/architecture.md`, `README.md` and `examples/box/RESTORE.md` say that a saved setting survives `apply`, that a migration puts the blueprint's `config.yaml` and `SOUL.md` in place of the old install's, and that an archive taken before `0.5.2` has no copy.
+
+### Fixed
+
+- The blueprint sync compares `config.yaml` with the copy it wrote last, `.config.yaml.blueprint` in the volume, so a setting Hermes or the agent saves survives `apply` until the blueprint's `config.yaml` changes. A second `apply` no longer copies the file back and restarts the box.
+- A stop gives the agent time to end an answer. The manifest sets `S6_SERVICES_GRACETIME` to 60 s, and the quadlet sets `StopTimeout=75` and `TimeoutStopSec=100`; the image's s6 gave 3 s and killed the gateway, whatever Podman waited. A test holds the order of the three.
+- `restore` removes the box's `.config.yaml.blueprint` before the import and runs the box's blueprint sync after it, so a migrated box starts on the blueprint's `config.yaml` and `SOUL.md`. After a restore that fails, the next `apply` writes the blueprint's `config.yaml`. The zip's removal is the first task of `always:`, so a failed removal of the env no longer leaves the zip on the box.
+
 ## [0.5.1] - 2026-12-17
 
 Gate: local 0m11s · CI not read under mf-ship · 0.5.0: none

@@ -23,10 +23,12 @@ PublishPort={{ box_tailnet_ip }}:{{ p }}:{{ p }}
 {% endfor %}
 Exec=gateway run
 AutoUpdate=none
+StopTimeout=75
 
 [Service]
 Restart=always
 RestartSec=5
+TimeoutStopSec=100
 
 [Install]
 WantedBy=default.target

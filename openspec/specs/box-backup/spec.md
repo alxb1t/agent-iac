@@ -9,9 +9,15 @@ and the status line.
 
 ### Requirement: Restore is one step
 `restore` SHALL fetch the newest archive (or a named one), decrypt it on the machine running it, stop the service,
-import it into the state volume with the manifest's `restore` command, and start the service. When `box.yaml` sets
-`kb`, it SHALL then replace `kb` under the blueprint mount with a fresh clone. No other step SHALL be needed for the
-agent to resume with its previous state. The decrypted archive SHALL be removed from both machines at the end. It
+remove `.config.yaml.blueprint` from the blueprint mount, import the archive into the state volume with the manifest's
+`restore` command, run the box's installed blueprint sync, and start the service. When `box.yaml` sets `kb`, it SHALL
+then replace `kb` under the blueprint mount with a fresh clone. No other step SHALL be needed for the agent to resume
+with its previous state. An archive that holds no `.config.yaml.blueprint`, a hand-installed Hermes's or a box's own
+from before this sync existed, gets the blueprint's `config.yaml` in place of its own.
+A restore that fails after that removal removes `.config.yaml.blueprint` again before the service starts, in case the
+import wrote the archive's own, so the next `apply` or `restore` writes the blueprint's `config.yaml`; a restore cut off
+during the import may keep the archive's copy. The settings saved in the box's own are lost. The decrypted archive SHALL be removed from both machines at the end, the copy on the box
+first among the steps that run after a failure. It
 SHALL print the archive's name before the download, and SHALL stop when the newest archive is dated after the time
 of the machine running it, unless the archive is named. Given `box_archive_file`, an absolute path on the machine
 running it, `restore` SHALL take that file instead of the bucket: a `.zip.age` decrypted, a `.zip` copied as is,
@@ -44,13 +50,35 @@ archive, SHALL keep its `.env`.
 - **THEN** the agent starts with that Hermes's sessions and memories, `/opt/data/.env` holds none of its values, and
   the zip is still where it was
 
+#### Scenario: A migrated box runs on its blueprint at once
+- **WHEN** `restore` runs with `box_archive_file` naming a `.zip` from a hand-installed Hermes
+- **THEN** `/opt/data/config.yaml` and `/opt/data/SOUL.md` are the blueprint's, with the `git-hook` plugin enabled,
+  before the agent starts
+
 #### Scenario: A failed migration does not start on the old secrets
 - **WHEN** `restore` runs with `box_archive_file` naming a `.zip` and the import fails after writing `.env`
 - **THEN** the run fails, and the agent starts without that `.env`
 
+#### Scenario: A failed import falls back to the blueprint's config
+- **WHEN** the import of a `restore` fails, whether or not it wrote `/opt/data/config.yaml`, and `apply` runs after it
+- **THEN** `/opt/data/config.yaml` is the blueprint's, and the box restarts on it
+
+#### Scenario: A failed clean-up step still removes the zip
+- **WHEN** `restore` runs with `box_archive_file` naming a `.zip` and the removal of `.env` fails
+- **THEN** the zip is no longer on the box
+
 #### Scenario: A box's own archive keeps its keys
 - **WHEN** `restore` runs with `box_archive_file` naming a `<name>-<timestamp>.zip.age` downloaded from the bucket
 - **THEN** `/opt/data/.env` is the archive's, with the keys `hermes auth add` wrote
+
+#### Scenario: A box's own archive keeps its settings
+- **WHEN** `restore` runs with an archive of the box itself, taken after a sync that wrote `.config.yaml.blueprint`,
+  and the blueprint's `config.yaml` is the one that copy holds
+- **THEN** `/opt/data/config.yaml` is the archive's, with the settings the agent saved
+
+#### Scenario: A box's own older archive lands on the blueprint's config
+- **WHEN** `restore` runs with an archive of the box itself that holds no `.config.yaml.blueprint`
+- **THEN** `/opt/data/config.yaml` is the blueprint's, before the agent starts
 
 #### Scenario: A local archive needs no bucket
 - **WHEN** `restore` runs with `box_archive_file` naming a `.zip`
