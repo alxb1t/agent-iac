@@ -114,9 +114,7 @@ def test_restore_drops_the_env_of_a_plain_local_zip_only():
     assert not restore_when(rm["name"], OWN_ARCHIVE)
     from_the_bucket = {k: v for k, v in MIGRATE_ZIP.items() if k != "box_archive_file"}
     assert not restore_when(rm["name"], from_the_bucket)
-    read = "Read the volume's path"
-    assert restore_when(read, MIGRATE_ZIP) and restore_when(read, {"box": {"name": "example", "kb": {}}})
-    assert not restore_when(read, OWN_ARCHIVE) and not restore_when(read, from_the_bucket)
+    assert "when" not in task("playbooks/restore.yml", "Read the volume's path")
 
 
 # An import that writes .env and then fails must not start the agent on it; a run that stops before the service does
@@ -125,6 +123,7 @@ def test_a_failed_local_import_still_drops_the_env_before_the_start():
     block = task("playbooks/restore.yml", RESTORE_BLOCK)
     steps, after = names(block["block"]), names(block["always"])
     assert steps.index("Stop the box") < steps.index("Read the volume's path") < steps.index("Import the archive")
+    assert after.index("Remove the zip from the box") < after.index("Remove the old install's env")
     assert after.index("Remove the old install's env") < after.index("Start the box")
     failed_import = {**MIGRATE_ZIP, "box_import": {"failed": True}}
     assert restore_when("Remove the old install's env", failed_import)
@@ -132,6 +131,23 @@ def test_a_failed_local_import_still_drops_the_env_before_the_start():
     assert not restore_when("Remove the old install's env", before_the_stop)
     # A failed read leaves no path, and `rm -f /.env` would fail the always and skip the start.
     assert not restore_when("Remove the old install's env", {**MIGRATE_ZIP, "box_volume": {"stdout": "", "rc": 125}})
+
+
+# An archive taken before the copy existed holds none, so the box's old copy goes before the import and the sync after
+# it writes the blueprint's config.yaml. Why: 0007-config-and-restarts design D7.
+def test_restore_syncs_the_blueprint_after_the_import():
+    block = task("playbooks/restore.yml", RESTORE_BLOCK)
+    steps = names(block["block"])
+    drop, imported = "Remove the blueprint's last-synced copy", "Import the archive"
+    sync, kb = "Copy the blueprint into the volume", "Remove the archive's KB"
+    assert steps.index("Read the volume's path") < steps.index(drop) < steps.index(imported)
+    assert steps.index(imported) < steps.index(kb) < steps.index(sync)
+    assert argv(task("playbooks/restore.yml", drop)) == [
+        *("podman", "unshare", "rm", "-f"),
+        "{{ box_volume.stdout }}/.config.yaml.blueprint",
+    ]
+    assert task("playbooks/restore.yml", sync)["ansible.builtin.command"] == "/usr/local/bin/box-blueprint-sync"
+    assert sync not in names(block["always"])
 
 
 EXAMPLE = ROOT / "examples" / "box"

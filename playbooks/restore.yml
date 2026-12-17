@@ -32,8 +32,8 @@
         name: alxb1t.agent_iac.box
         tasks_from: fetch.yml
 
-# A stopped service holds no database; the start and the clean-up run on every exit.
-# Why: 0004-the-handover design D8.
+# A stopped service holds no database; the start and the clean-up run on every exit. The import is followed by the
+# box's blueprint sync, so a migrated box starts on the blueprint. Why: 0004-the-handover design D8; 0007 design D7.
 # Only a plain .zip is a hand-installed Hermes's; a .zip.age is a box's own, and its .env holds keys
 # `hermes auth add` wrote. Why: 0005-the-migration design D2.
 - name: Restore the box
@@ -68,7 +68,13 @@
             podman volume inspect --format {% raw %}'{{ .Mountpoint }}'{% endraw %} {{ box.name }}-data
           register: box_volume
           changed_when: false
-          when: box.kb is defined or box_migrates
+
+        # An archive with no copy must not meet the box's old one: the sync then writes the blueprint's config.yaml.
+        # Why: 0007-config-and-restarts design D7.
+        - name: Remove the blueprint's last-synced copy
+          ansible.builtin.command:
+            argv: [podman, unshare, rm, -f, "{{ box_volume.stdout }}/.config.yaml.blueprint"]
+          changed_when: true
 
         - name: Import the archive
           ansible.builtin.command:
@@ -85,7 +91,18 @@
             argv: [podman, unshare, rm, -rf, "{{ box_volume.stdout }}/kb"]
           changed_when: true
           when: box.kb is defined
+
+        - name: Copy the blueprint into the volume
+          ansible.builtin.command: /usr/local/bin/box-blueprint-sync
+          changed_when: true
       always:
+        # The zip holds the old install's .env in clear, so it goes first: a failed removal below skips the rest.
+        # Why: card 0005-R5; 0007-config-and-restarts design D8.
+        - name: Remove the zip from the box
+          ansible.builtin.file:
+            path: "{{ box_zip }}"
+            state: absent
+
         # The old install's .env would shadow the sops secrets; Hermes seeds a template at the next start. In always,
         # so a failed import does not start the agent on it; a run that failed before the stop has no volume path.
         # Why: 0005-the-migration design D2.
@@ -100,11 +117,6 @@
             name: "{{ box.name }}"
             state: started
             scope: user
-
-        - name: Remove the zip from the box
-          ansible.builtin.file:
-            path: "{{ box_zip }}"
-            state: absent
 
     - name: Clone the KB from its remote
       ansible.builtin.include_role:

@@ -6,7 +6,7 @@ The phases: the sync compares `config.yaml` with its last-synced copy, the stop 
 
 - [x] 1 — the config compared with its last-synced copy · moderate
 - [x] 2 — the time to stop · moderate
-- [ ] 3 — the blueprint after an import, and the zip removed first · moderate
+- [x] 3 — the blueprint after an import, and the zip removed first · moderate
 - [ ] 4 — the documents and the version 0.5.2 · moderate
 
 ## 1 — the config compared with its last-synced copy
@@ -29,11 +29,11 @@ The phases: the sync compares `config.yaml` with its last-synced copy, the stop 
 
 ## 3 — the blueprint after an import, and the zip removed first
 
-- [ ] 3.1 In `playbooks/restore.yml` per [D7](design.md#d7): drop the `when` of *Read the volume's path*; add *Remove the blueprint's last-synced copy*, `podman unshare rm -f` on `.config.yaml.blueprint` under the volume's path, between that task and *Import the archive*; add *Copy the blueprint into the volume*, `/usr/local/bin/box-blueprint-sync`, `changed_when: true`, after *Remove the archive's KB*. Update the comment above `always:` and the play's header comment.
+- [x] 3.1 In `playbooks/restore.yml` per [D7](design.md#d7): drop the `when` of *Read the volume's path*; add *Remove the blueprint's last-synced copy*, `podman unshare rm -f` on `.config.yaml.blueprint` under the volume's path, between that task and *Import the archive*; add *Copy the blueprint into the volume*, `/usr/local/bin/box-blueprint-sync`, `changed_when: true`, after *Remove the archive's KB*. Update the comment above `always:` and the play's header comment.
   Verify: `grep -q 'box-blueprint-sync' playbooks/restore.yml` exits `0`.
-- [ ] 3.2 In `playbooks/restore.yml` per [D8](design.md#d8) and card 0005-R5: move *Remove the zip from the box* to the first place of `always:`, and say why in a comment.
+- [x] 3.2 In `playbooks/restore.yml` per [D8](design.md#d8) and card 0005-R5: move *Remove the zip from the box* to the first place of `always:`, and say why in a comment.
   Verify: `grep -q 'card 0005-R5' playbooks/restore.yml` exits `0`.
-- [ ] 3.3 In `tests/test_plays.py` edit `test_restore_drops_the_env_of_a_plain_local_zip_only`: *Read the volume's path* has no `when`, so its `restore_when` lines on that task become `"when" not in` it. Edit `test_a_failed_local_import_still_drops_the_env_before_the_start`: the zip's removal comes before the env's removal, and the env's before the start. Add `test_restore_syncs_the_blueprint_after_the_import`: the copy's removal after the read and before the import, the sync after the import and the KB's removal, all in the `block:`.
+- [x] 3.3 In `tests/test_plays.py` edit `test_restore_drops_the_env_of_a_plain_local_zip_only`: *Read the volume's path* has no `when`, so its `restore_when` lines on that task become `"when" not in` it. Edit `test_a_failed_local_import_still_drops_the_env_before_the_start`: the zip's removal comes before the env's removal, and the env's before the start. Add `test_restore_syncs_the_blueprint_after_the_import`: the copy's removal after the read and before the import, the sync after the import and the KB's removal, all in the `block:`.
   Verify: `grep -q 'test_restore_syncs_the_blueprint_after_the_import' tests/test_plays.py` exits `0`, and `uv run pytest -q tests/test_plays.py` exits `0`.
 
 ## 4 — the documents and the version 0.5.2
