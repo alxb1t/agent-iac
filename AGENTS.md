@@ -25,7 +25,7 @@ CLI is recorded, not pinned: `@fission-ai/openspec@1.11.0`, resolved on `PATH`.
 ## Layout — where things live here
 
 - **`openspec/`** — the living specs in `specs/`; the changes in `changes/`, the shipped ones in `changes/archive/`.
-- **`.minions/`** — run artefacts, **gitignored**; nothing in it is tracked.
+- **`.factory/local/`** — run artefacts, **gitignored**; nothing in it is tracked.
 - **`CHANGELOG.md`** — Keep a Changelog: each phase appends under `## [Unreleased]`, the release cuts it.
 
 ## Guardrails (hold for every role)

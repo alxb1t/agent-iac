@@ -1,0 +1,10 @@
+---
+name: kb-shell
+description: >-
+  Hands the knowledge base's folder to git-hook around each terminal and execute_code call, so a note the shell
+  writes there is committed and pushed with the turn. Does nothing without git-hook or GIT_HOOK_ROOTS, and never
+  fails the tool call.
+kind: standalone
+provides_hooks:
+  - pre_tool_call
+  - post_tool_call
