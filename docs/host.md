@@ -79,8 +79,12 @@ From a machine on the same network, `ssh <user>@<hostname>.local` reaches it.
 The operator sends the holder the auth key of section 1 and their SSH public key. In an SSH session on the Pi, run:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/alxb1t/agent-iac/v0.4.0/contrib/bootstrap-pi.sh | sudo sh -s -- "<operator ssh public key>"
+curl -fsSL https://raw.githubusercontent.com/alxb1t/agent-iac/v0.5.3/contrib/bootstrap-pi.sh | sudo sh -s -- "<operator ssh public key>"
 ```
+
+The Pi needs a network with a working DNS and IPv4 to the internet. When an apt step fails, the script tries it once
+more over IPv4. When that fails too, it stops with a line naming the network; run the same command again once the
+network works.
 
 It asks for the auth key and does not echo it, so the key is on no command line and in no shell history. It installs
 `python3`, and Tailscale from Tailscale's apt repository behind its pinned signing key, joins the tailnet with the

@@ -130,3 +130,25 @@ def test_no_line_writes_an_apt_conf_file_or_an_acquire_setting():
 )
 def test_apt_setting_check_catches_a_written_setting(line):
     assert apt_setting_faults(f"{line}\napt-get -o Acquire::ForceIPv4=true update\n") == [line]
+
+
+def bootstrap_tag_faults(host_text, galaxy_text):
+    """Return how the bootstrap's tag in the host doc parts from the collection, e.g. v0.4.0 against 0.5.3 → ["tag v0.4.0, version 0.5.3"]."""
+    url = re.search(r"agent-iac/(v[^/\s]+)/contrib/bootstrap-pi\.sh", host_text)
+    version = re.search(r"^version: (\S+)$", galaxy_text, re.M)
+    if not url or not version:
+        return ["url" if not url else "version"]
+    return [] if url[1] == f"v{version[1]}" else [f"tag {url[1]}, version {version[1]}"]
+
+
+# A tag left behind fetches a script the collection no longer ships (0008 design D9).
+def test_the_bootstrap_url_of_the_host_doc_is_the_collections_version():
+    host, galaxy = ROOT / "docs" / "host.md", ROOT / "galaxy.yml"
+    assert bootstrap_tag_faults(host.read_text(), galaxy.read_text()) == []
+
+
+def test_bootstrap_tag_check_catches_a_stale_tag_and_a_missing_line():
+    host = "curl -fsSL https://raw.githubusercontent.com/alxb1t/agent-iac/v0.4.0/contrib/bootstrap-pi.sh | sudo sh\n"
+    assert bootstrap_tag_faults(host, "version: 0.5.3\n") == ["tag v0.4.0, version 0.5.3"]
+    assert bootstrap_tag_faults("no curl line\n", "version: 0.5.3\n") == ["url"]
+    assert bootstrap_tag_faults(host, "version: 0.4.0\n") == []

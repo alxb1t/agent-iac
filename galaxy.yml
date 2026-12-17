@@ -1,7 +1,7 @@
 ---
 namespace: alxb1t
 name: agent_iac
-version: 0.5.2
+version: 0.5.3
 readme: README.md
 authors:
   - alxb1t
@@ -17,6 +17,5 @@ dependencies:
 build_ignore:
   - .venv
   - .ansible
-  - .minions
   - .factory
   - .pytest_cache
