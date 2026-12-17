@@ -1,5 +1,6 @@
 ---
 bump: patch
+version: v0.5.2
 debt: [0005-R5]
 ---
 

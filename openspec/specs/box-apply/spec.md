@@ -45,7 +45,12 @@ that runs the pinned image as the box user with the state on a named volume, the
 before the first start, the secrets passed as environment variables from a file readable only by the box user, and
 every variable of the manifest's `environment` set. The service SHALL restart the container when it exits and start
 it at boot. Each port in the manifest's `ports` SHALL be published on the host's tailnet IPv4 address only; no other
-port SHALL be published.
+port SHALL be published. A blueprint file other than `config.yaml` SHALL be compared with the live file. `config.yaml`
+SHALL be compared with the copy of the blueprint's file that the last sync wrote, kept in the state as
+`.config.yaml.blueprint`, so a setting the agent or its dashboard saves in `config.yaml` stays until the blueprint's
+`config.yaml` changes, and that replaces the file whole. A stop SHALL leave the agent time to end an answer in
+progress: the grace the manifest's `environment` gives the agent's own shutdown, Podman's stop timeout and systemd's
+stop timeout SHALL each be at least 10 seconds longer than the one before.
 
 #### Scenario: The service starts the gateway
 - **WHEN** the service starts
@@ -62,12 +67,38 @@ port SHALL be published.
   the state before the gateway's first start
 
 #### Scenario: A changed blueprint is copied and the service restarted
-- **WHEN** a file in the deployment's `blueprint/` differs from the copy in the state
+- **WHEN** a file other than `config.yaml` in the deployment's `blueprint/` differs from the copy in the state
 - **THEN** `apply` copies it over and restarts the service, and reports the task as changed
+
+#### Scenario: A rewrite by the agent is no change
+- **WHEN** the agent has added keys to `config.yaml` in the state, and `apply` runs with the same blueprint
+- **THEN** `config.yaml` in the state is untouched, and the sync task is reported as not changed
+
+#### Scenario: A changed blueprint config replaces the file
+- **WHEN** the deployment's `blueprint/config.yaml` differs from the copy the last sync wrote
+- **THEN** `apply` replaces `config.yaml` in the state whole, writes the new copy, restarts the service and reports
+  the task as changed
+
+#### Scenario: A link planted by the agent is replaced
+- **WHEN** `config.yaml` or `.config.yaml.blueprint` in the state is a symbolic link, and the sync writes it
+- **THEN** a regular file takes the name, and what the link pointed at is unchanged
+
+#### Scenario: An interrupted sync is repeated
+- **WHEN** a sync ended after writing `config.yaml` and before writing the copy
+- **THEN** the next `apply` writes both again
 
 #### Scenario: The manifest's environment reaches the agent
 - **WHEN** the service starts a box whose runtime is `hermes`
-- **THEN** the container's environment holds `HERMES_DASHBOARD=1` and `WIKI_PATH=/opt/data/kb`
+- **THEN** the container's environment holds `HERMES_DASHBOARD=1`, `WIKI_PATH=/opt/data/kb` and
+  `S6_SERVICES_GRACETIME=60000`
+
+#### Scenario: The stop times are ordered
+- **WHEN** the quadlet of a box whose runtime is `hermes` is written
+- **THEN** it holds `StopTimeout=75` and, under `[Service]`, `TimeoutStopSec=100`, above the 60 s grace
+
+#### Scenario: A stop during an answer ends by itself
+- **WHEN** the service is stopped or restarted while the agent is answering
+- **THEN** the agent's shutdown ends within the grace, not by a kill, and the chat goes on at the next message
 
 #### Scenario: The dashboard port listens on the tailnet address only
 - **WHEN** the service runs on a host whose tailnet IPv4 address is `100.64.0.1`

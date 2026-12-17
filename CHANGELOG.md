@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-17
+
+Gate: local 0m18s · CI not read under mf-ship · 0.5.1: local 0m11s · CI not read under mf-ship
+
 ### Changed
 
 - The collection is `0.5.2`; the example pins `v0.5.2`. `docs/host.md`, `docs/kb.md`, `docs/architecture.md`, `README.md` and `examples/box/RESTORE.md` say that a saved setting survives `apply`, that a migration puts the blueprint's `config.yaml` and `SOUL.md` in place of the old install's, and that an archive taken before `0.5.2` has no copy.
