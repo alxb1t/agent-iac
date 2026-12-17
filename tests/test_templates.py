@@ -31,13 +31,14 @@ NEEDLES = {
         "RCLONE_CONFIG_R2_SECRET_ACCESS_KEY=example-r2-secret-access-key",
         "RCLONE_CONFIG_R2_ENDPOINT=https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com",
         "RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true",
+        "RCLONE_CONFIG_R2_NO_HEAD=true",
     ],
     "box-blueprint-sync.sh.j2": ["rsync -a --omit-dir-times --checksum --itemize-changes", "chown -R 10000:10000"],
     "box-backup.sh.j2": [
         "set -euo pipefail",
         "podman exec --user 10000 example hermes backup -o /opt/data/backups/agent-iac.zip",
         "age -R /home/box/.config/agent-iac/example.recipients",
-        "rclone rcat",
+        "rclone copyto",
     ],
 }
 
@@ -76,6 +77,14 @@ def test_env_file_holds_the_manifest_env_and_nothing_else(render, sample_vars):
 def test_rclone_env_quotes_a_secret_for_the_shell(render, sample_vars):
     secrets = {**sample_vars["box_secrets"], "R2_SECRET_ACCESS_KEY": "a b'c"}
     assert "R2_SECRET_ACCESS_KEY='a b'\"'\"'c'" in render("rclone.env.j2", box_secrets=secrets)
+
+
+def test_a_jurisdiction_names_its_own_endpoint(render, sample_vars):
+    account = "0123456789abcdef0123456789abcdef"
+    box = {**sample_vars["box"], "backup": f"r2:{account}.eu/example-backups"}
+    endpoint = f"RCLONE_CONFIG_R2_ENDPOINT=https://{account}.eu.r2.cloudflarestorage.com"
+    assert endpoint in render("rclone.env.j2", box=box).splitlines()
+    assert "r2:example-backups" in render("box-backup.sh.j2", box=box)
 
 
 def off_tailnet_ports(text, ip):
@@ -170,6 +179,8 @@ def stub(bin_dir, name, body=""):
 # The stubs log each call to $LOG; the container's /opt/data is $DATA.
 BACKUP_STUBS = {
     "su": 'while [ "$1" != -c ]; do shift; done; exec /bin/bash -c "$2"',
+    # FLOCK_RC 1: another run holds the lock. Any other call than the non-blocking one on fd 9 is refused.
+    "flock": '[ "$*" = "-n 9" ] || exit 2; exit "$FLOCK_RC"',
     "podman": """echo "podman $*" >> "$LOG"
 case "$1" in
   volume) echo "$DATA";;
@@ -179,10 +190,13 @@ case "$1" in
     *) mkdir -p "$DATA/backups"; echo zip > "$DATA/backups/agent-iac.zip";;
   esac;;
 esac""",
-    "age": "exec cat",
+    "age": 'cat; exit "$AGE_RC"',
+    # As rclone 1.60.1 on R2: 0006-backup-on-r2 design D4.
     "rclone": """echo "rclone $*" >> "$LOG"
 case "$1" in
-  rcat) cat > "$UPLOAD"; exit "$RCAT_RC";;
+  rcat) exit 1;;
+  copyto) [ "$RCLONE_CONFIG_R2_NO_HEAD" = true ] && [ -f "$2" ] || exit 1
+    cp "$2" "$UPLOAD"; exit "$COPYTO_RC";;
   lsf) while [ "$1" != --include ]; do shift; done
     for f in $LISTING; do case $f in $2) echo "$f";; esac; done;;
   deletefile) exit "$DELETE_RC";;
@@ -191,26 +205,46 @@ esac""",
 }
 
 
-def run_backup(render, tmp_path, rcat_rc=0, delete_rc=0, edit=lambda text: text, listing=ARCHIVES, rclone_env=True):
+def sealed_path(tmp_path):
+    """Return where a run_backup script writes the encrypted archive."""
+    return tmp_path / "config" / "example" / "backup.zip.age"
+
+
+def run_backup(
+    render,
+    tmp_path,
+    upload_rc=0,
+    delete_rc=0,
+    age_rc=0,
+    flock_rc=0,
+    edit=lambda text: text,
+    env_edit=lambda text: text,
+    listing=ARCHIVES,
+    rclone_env=True,
+):
     """Run box-backup against the stubs; return its exit code, the calls logged and the volume's zip path."""
     bin_dir, data = tmp_path / "bin", tmp_path / "data"
     bin_dir.mkdir()
     data.mkdir()
+    sealed_path(tmp_path).parent.mkdir(parents=True)
     for name, body in BACKUP_STUBS.items():
         stub(bin_dir, name, body)
     env_file, log, upload = tmp_path / "example.rclone.env", tmp_path / "log", tmp_path / "upload"
     if rclone_env:
-        env_file.write_text("")
+        env_file.write_text(env_edit(render("rclone.env.j2")))
     log.write_text("")
     script = tmp_path / "box-backup"
-    script.write_text(edit(render("box-backup.sh.j2", box_rclone_env=str(env_file))))
+    text = render("box-backup.sh.j2", box_rclone_env=str(env_file), box_config=str(tmp_path / "config"))
+    script.write_text(edit(text))
     env = {
         "PATH": f"{bin_dir}:/usr/bin:/bin",
         "LOG": str(log),
         "DATA": str(data),
         "UPLOAD": str(upload),
         "LISTING": " ".join(listing),
-        "RCAT_RC": str(rcat_rc),
+        "COPYTO_RC": str(upload_rc),
+        "AGE_RC": str(age_rc),
+        "FLOCK_RC": str(flock_rc),
         "DELETE_RC": str(delete_rc),
     }
     code = subprocess.run(["bash", str(script), "example"], env=env, capture_output=True, check=False).returncode
@@ -226,8 +260,10 @@ def test_backup_uploads_the_encrypted_archive_and_keeps_five(render, tmp_path):
     code, log, zip_path = run_backup(render, tmp_path)
     assert code == 0
     assert (tmp_path / "upload").read_text() == "zip\n"
-    [rcat] = calls(log, "rclone rcat ")
-    assert re.fullmatch(r"rclone rcat r2:example-backups/example-\d{8}T\d{6}Z\.zip\.age", rcat)
+    [copy] = calls(log, "rclone copyto ")
+    source = re.escape(str(sealed_path(tmp_path)))
+    assert re.fullmatch(rf"rclone copyto {source} r2:example-backups/example-\d{{8}}T\d{{6}}Z\.zip\.age", copy)
+    assert not sealed_path(tmp_path).exists()
     glob = "example-" + "[0-9]" * 8 + "T" + "[0-9]" * 6 + "Z.zip.age"
     assert calls(log, "rclone lsf ") == [f"rclone lsf --files-only --include {glob} r2:example-backups"]
     assert sorted(calls(log, "rclone deletefile ")) == [
@@ -257,11 +293,51 @@ def test_a_refused_delete_warns_and_exits_zero(render, tmp_path):
 
 
 def test_a_failed_upload_fails_logs_and_removes_the_zip(render, tmp_path):
-    code, log, zip_path = run_backup(render, tmp_path, rcat_rc=1)
+    code, log, zip_path = run_backup(render, tmp_path, upload_rc=1)
     assert code != 0
-    assert len(calls(log, "logger -p user.err ")) == 1
+    [err] = calls(log, "logger -p user.err ")
+    assert "upload" in err
     assert calls(log, "rclone deletefile ") == []
     assert not zip_path.exists()
+    assert not sealed_path(tmp_path).exists()
+
+
+def test_a_failed_encryption_uploads_nothing_and_logs(render, tmp_path):
+    code, log, zip_path = run_backup(render, tmp_path, age_rc=1)
+    assert code != 0
+    [err] = calls(log, "logger -p user.err ")
+    assert "encryption" in err
+    assert calls(log, "rclone ") == []
+    assert not zip_path.exists()
+    assert not sealed_path(tmp_path).exists()
+
+
+# A second run would truncate or delete the first one's files: 0006-backup-on-r2 review S1.
+def test_a_run_during_another_fails_and_leaves_its_files(render, tmp_path):
+    def other_run_midway(text):
+        zip_path, sealed = tmp_path / "data" / "backups" / "agent-iac.zip", sealed_path(tmp_path)
+        zip_path.parent.mkdir()
+        zip_path.write_text("theirs\n")
+        sealed.write_text("theirs\n")
+        return text
+
+    code, log, zip_path = run_backup(render, tmp_path, flock_rc=1, edit=other_run_midway)
+    assert code != 0
+    [err] = calls(log, "logger -p user.err ")
+    assert "another backup" in err
+    assert calls(log, "podman ") == [] and calls(log, "rclone ") == []
+    assert zip_path.read_text() == sealed_path(tmp_path).read_text() == "theirs\n"
+
+
+# The twin of the stub's NO_HEAD condition: without the variable the upload is refused, as R2 refuses it.
+def test_an_upload_without_no_head_fails(render, tmp_path):
+    def drop_no_head(text):
+        return "".join(line for line in text.splitlines(keepends=True) if "NO_HEAD" not in line)
+
+    code, log, _ = run_backup(render, tmp_path, env_edit=drop_no_head)
+    assert code != 0
+    [err] = calls(log, "logger -p user.err ")
+    assert "upload" in err
 
 
 # An env file removed or no longer readable by hand still leaves its line in the log: 0004-the-handover review R9.
@@ -277,8 +353,9 @@ def test_zip_check_catches_a_dropped_trap(render, tmp_path):
     def drop_trap(text):
         return "\n".join(line for line in text.splitlines() if not line.startswith("trap "))
 
-    _, _, zip_path = run_backup(render, tmp_path, rcat_rc=1, edit=drop_trap)
+    _, _, zip_path = run_backup(render, tmp_path, upload_rc=1, edit=drop_trap)
     assert zip_path.exists()
+    assert sealed_path(tmp_path).exists()
 
 
 # hermes backup copies the database safely while the gateway runs: 0004-the-handover design D5.

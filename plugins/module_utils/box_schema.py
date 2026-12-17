@@ -19,8 +19,9 @@ KB_SECRET = "KB_DEPLOY_KEY"
 
 NAME = re.compile(r"^[a-z][a-z0-9-]{1,31}$")
 ENV_NAME = re.compile(r"^[A-Z_][A-Z0-9_]*$")
-# The account id names the endpoint; the bucket follows R2's naming rule (0004-the-handover design D2).
-R2_URL = re.compile(r"^r2:[0-9a-f]{32}/[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$")
+# The account id, and .eu, .us or .fedramp where the bucket has a jurisdiction, name the endpoint (0006-backup-on-r2
+# design D2, D3); the bucket follows R2's naming rule (0004-the-handover design D2).
+R2_URL = re.compile(r"^r2:[0-9a-f]{32}(\.(eu|us|fedramp))?/[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$")
 AGE_RECIPIENT = re.compile(r"^age1[0-9a-z]{58}$")
 ARCHIVE = "{archive}"
 # The public halves of tests/keys/*.age, whose private halves are committed: only the example box may use them.
@@ -66,7 +67,10 @@ def validate_box(box: object, runtimes_dir: Path = RUNTIMES_DIR) -> list[str]:
     backup = box.get("backup")
     # fullmatch: `$` alone lets a trailing newline through.
     if isinstance(backup, str) and backup and not R2_URL.fullmatch(backup):
-        errors.append("box.yaml: backup must be an R2 bucket, e.g. r2:<32 hex digits of account id>/example-backups")
+        errors.append(
+            "box.yaml: backup must be an R2 bucket, e.g. r2:<32 hex digits of account id>/example-backups,"
+            " the id followed by .eu, .us or .fedramp for a bucket with a jurisdiction"
+        )
     if "kb" in box and not (isinstance(box["kb"], str) and KB_URL.fullmatch(box["kb"])):
         errors.append("box.yaml: kb must be a GitHub SSH URL, e.g. git@github.com:example/example-kb.git")
     return errors

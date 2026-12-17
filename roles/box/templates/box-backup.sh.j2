@@ -1,10 +1,11 @@
 #!/bin/bash
-# Archive the running box, encrypt it to the recipients, upload it, keep the newest five.
+# Archive the running box, encrypt it to the recipients into a file, upload that file, keep the newest five.
 # Why no stop: 0004-the-handover design D5. Run by root from /etc/cron.d/box-{{ box.name }}.
 set -euo pipefail
 [ "${1:-}" = "{{ box.name }}" ] || { echo "usage: box-backup {{ box.name }}" >&2; exit 2; }
 
 {% set zip = manifest.blueprint_mount ~ '/backups/agent-iac.zip' %}
+{% set sealed = box_config ~ '/' ~ box.name ~ '/backup.zip.age' %}
 {% set remote = 'r2:' ~ box_r2_bucket %}
 # The box user owns the container, the volume and the rclone env, so it runs every step.
 job=$(cat <<'BOX'
@@ -14,16 +15,21 @@ fail() { logger -p user.err -t box-backup "{{ box.name }}: $1"; exit 1; }
 # Checked first: a shell may exit on a source it cannot read, before any fail.
 [ -r {{ box_rclone_env }} ] || fail "no rclone env {{ box_rclone_env }}"
 set -a; . {{ box_rclone_env }}; set +a
-# The plaintext zip lives only in the volume, and only until the script exits.
-trap 'podman exec --user 10000 {{ box.name }} rm -f {{ zip }} || true' EXIT
+# One run at a time: every run uses the same two files. Taken before the trap, which would remove the other run's.
+exec 9>>{{ box_config }}/{{ box.name }}/backup.lock
+flock -n 9 || fail "another backup is running"
+# The plaintext zip stays in the volume. It and the encrypted file are removed when the script exits.
+# Why a file: rclone needs a known size to skip the HEAD that R2 refuses, 0006-backup-on-r2 design D1.
+trap 'podman exec --user 10000 {{ box.name }} rm -f {{ zip }} || true; rm -f {{ sealed }}' EXIT
 
 archive={{ box.name }}-$(date -u +%Y%m%dT%H%M%SZ).zip.age
 podman exec --user 10000 {{ box.name }} {{ manifest.backup | map('replace', '{archive}', zip) | map('quote') | join(' ') }} ||
   fail "the archive failed"
 data=$(podman volume inspect --format '{% raw %}{{ .Mountpoint }}{% endraw %}' {{ box.name }}-data) ||
   fail "no volume {{ box.name }}-data"
-podman unshare cat "$data/backups/agent-iac.zip" | age -R {{ box_recipients_file }} |
-  rclone rcat "{{ remote }}/$archive" || fail "the upload of $archive failed"
+podman unshare cat "$data/backups/agent-iac.zip" | age -R {{ box_recipients_file }} >{{ sealed }} ||
+  fail "the encryption of $archive failed"
+rclone copyto {{ sealed }} "{{ remote }}/$archive" || fail "the upload of $archive failed"
 
 # The names sort by time; a delete the bucket's lock refuses is the lock working.
 rclone lsf --files-only --include '{{ box_archives_glob }}' {{ remote }} | sort -r | tail -n +6 |

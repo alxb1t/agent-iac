@@ -16,7 +16,8 @@ The client owns the bucket and holds a key to every archive; the operator holds 
 
 **The bucket**, in the client's own Cloudflare account:
 
-1. In R2, create a bucket, e.g. `example-backups`.
+1. In R2, create a bucket, e.g. `example-backups`. A jurisdiction, if you want one, is chosen here, when the bucket
+   is made; you cannot change it later.
 2. In the bucket's settings, add one **bucket lock rule**: no prefix, **4 days**. The box cannot delete or overwrite
    an archive younger than that, so the newest four nights survive a compromised box. A longer lock would refuse
    every delete the box makes to keep its newest five. A compromised box can still upload an archive of its own:
@@ -24,8 +25,10 @@ The client owns the bucket and holds a key to every archive; the operator holds 
 3. Create an R2 API token with **Object Read & Write**, scoped to that bucket alone. It cannot edit the bucket's
    settings, so the box cannot lift the lock. It is a key pair: an access key id and a secret.
 4. In the deployment repo, set `box.yaml`'s `backup` to `r2:<account id>/<bucket>`, e.g.
-   `r2:0123456789abcdef0123456789abcdef/example-backups`; the account id is on the R2 overview page. Run
-   `sops secrets.sops.yaml` and add the pair as `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`.
+   `r2:0123456789abcdef0123456789abcdef/example-backups`; the account id is on the R2 overview page. For a bucket
+   with a jurisdiction, `eu`, `us` or `fedramp`, set it to `r2:<account id>.<jurisdiction>/<bucket>`, e.g.
+   `r2:0123456789abcdef0123456789abcdef.eu/example-backups`. Run `sops secrets.sops.yaml` and add the pair as
+   `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`.
 
 **The client's key:**
 

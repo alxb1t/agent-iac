@@ -24,7 +24,8 @@ deployment is a small private repo that pins it. How it is built: [architecture]
    python3 -c "import base64,getpass,hashlib,os; s=os.urandom(16); d=hashlib.scrypt(getpass.getpass().encode(),salt=s,n=16384,r=8,p=1,dklen=32); print('scrypt\$16384\$8\$1\$'+base64.b64encode(s).decode()+'\$'+base64.b64encode(d).decode())"
    ```
 4. **`box.yaml` and the blueprint.** Set `name`, `target` (the Pi's tailnet name), `version` (the image tag),
-   `backup` (the R2 bucket, `r2:<account id>/<bucket>`) and, optionally, `kb` (the knowledge base's GitHub SSH URL).
+   `backup` (the R2 bucket, `r2:<account id>/<bucket>`, with `.<jurisdiction>` after the account id for a bucket in
+   a jurisdiction) and, optionally, `kb` (the knowledge base's GitHub SSH URL).
    Put the agent's own files in `blueprint/`; they replace the base ones. The knowledge base and Hermes Desktop:
    [knowledge base](docs/kb.md).
 5. **Apply.** Run `make apply`.

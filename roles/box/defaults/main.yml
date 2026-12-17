@@ -4,7 +4,8 @@ box_home: "/home/{{ box_user }}"
 box_config: "{{ box_home }}/.config/agent-iac"
 box_rclone_env: "{{ box_config }}/{{ box.name }}.rclone.env"
 box_recipients_file: "{{ box_config }}/{{ box.name }}.recipients"
-# box.yaml's backup is r2:<account-id>/<bucket>.
+# box.yaml's backup is r2:<account-id>/<bucket> or r2:<account-id>.<jurisdiction>/<bucket>.
+# box_r2_account keeps the jurisdiction, so the endpoint names it.
 box_r2_account: "{{ box.backup.split(':', 1)[1].split('/', 1)[0] }}"
 box_r2_bucket: "{{ box.backup.split('/', 1)[1] }}"
 # The box's own archives only: a bare * would also match a box named <name>-<more>.
@@ -17,6 +18,8 @@ box_rclone:
   RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: "{{ box_secrets.R2_SECRET_ACCESS_KEY }}"
   RCLONE_CONFIG_R2_ENDPOINT: "https://{{ box_r2_account }}.r2.cloudflarestorage.com"
   RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+  # R2 answers 501 to the HEAD that rclone sends after an upload.
+  RCLONE_CONFIG_R2_NO_HEAD: "true"
 box_tailscale_key: /run/box-tailscale-auth-key
 box_packages:
   - podman
