@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The collection is `0.5.2`; the example pins `v0.5.2`. `docs/host.md`, `docs/kb.md`, `docs/architecture.md`, `README.md` and `examples/box/RESTORE.md` say that a saved setting survives `apply`, that a migration puts the blueprint's `config.yaml` and `SOUL.md` in place of the old install's, and that an archive taken before `0.5.2` has no copy.
+
 ### Fixed
 
 - The blueprint sync compares `config.yaml` with the copy it wrote last, `.config.yaml.blueprint` in the volume, so a setting Hermes or the agent saves survives `apply` until the blueprint's `config.yaml` changes. A second `apply` no longer copies the file back and restarts the box.

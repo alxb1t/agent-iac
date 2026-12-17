@@ -7,7 +7,7 @@ The phases: the sync compares `config.yaml` with its last-synced copy, the stop 
 - [x] 1 — the config compared with its last-synced copy · moderate
 - [x] 2 — the time to stop · moderate
 - [x] 3 — the blueprint after an import, and the zip removed first · moderate
-- [ ] 4 — the documents and the version 0.5.2 · moderate
+- [x] 4 — the documents and the version 0.5.2 · moderate
 
 ## 1 — the config compared with its last-synced copy
 
@@ -38,13 +38,13 @@ The phases: the sync compares `config.yaml` with its last-synced copy, the stop 
 
 ## 4 — the documents and the version 0.5.2
 
-- [ ] 4.1 In `docs/host.md` § 7 per [D9](design.md#d9): the intro and step 5 say the migration puts the blueprint's `config.yaml` and `SOUL.md` in place of the old install's, so a setting to keep goes into the deployment's `blueprint/` first.
+- [x] 4.1 In `docs/host.md` § 7 per [D9](design.md#d9): the intro and step 5 say the migration puts the blueprint's `config.yaml` and `SOUL.md` in place of the old install's, so a setting to keep goes into the deployment's `blueprint/` first.
   Verify: `grep -q 'SOUL.md' docs/host.md` exits `0`.
-- [ ] 4.2 In `docs/kb.md`, after the paragraph on a deployment's own `config.yaml` and `SOUL.md`, add per [D3](design.md#d3): a setting the agent saves in `config.yaml` survives `apply` until the blueprint's `config.yaml` changes, and that replaces the file whole.
+- [x] 4.2 In `docs/kb.md`, after the paragraph on a deployment's own `config.yaml` and `SOUL.md`, add per [D3](design.md#d3): a setting the agent saves in `config.yaml` survives `apply` until the blueprint's `config.yaml` changes, and that replaces the file whole.
   Verify: `grep -q 'survives' docs/kb.md` exits `0`.
-- [ ] 4.3 In `docs/architecture.md`: under *Library, not template*, after the line on the base copied first, name `.config.yaml.blueprint` as the copy `config.yaml` is compared with; in the manifest excerpt, give its `environment` the `S6_SERVICES_GRACETIME` line; in the restore bullet of *Secrets and backups*, say the box's copy is cleared before the import and the blueprint sync runs after it.
+- [x] 4.3 In `docs/architecture.md`: under *Library, not template*, after the line on the base copied first, name `.config.yaml.blueprint` as the copy `config.yaml` is compared with; in the manifest excerpt, give its `environment` the `S6_SERVICES_GRACETIME` line; in the restore bullet of *Secrets and backups*, say the box's copy is cleared before the import and the blueprint sync runs after it.
   Verify: `grep -q 'config.yaml.blueprint' docs/architecture.md` exits `0`, and `grep -q 'S6_SERVICES_GRACETIME' docs/architecture.md` exits `0`, and `grep -q 'blueprint sync' docs/architecture.md` exits `0`.
-- [ ] 4.4 In `README.md` step 4, add a sentence per [D3](design.md#d3): a saved setting `survives` `apply`. In `examples/box/RESTORE.md` step 2 of the restore, add that the import is followed by the blueprint's sync, and that an archive taken before `0.5.2` has no copy, so the blueprint's `config.yaml` replaces its own.
+- [x] 4.4 In `README.md` step 4, add a sentence per [D3](design.md#d3): a saved setting `survives` `apply`. In `examples/box/RESTORE.md` step 2 of the restore, add that the import is followed by the blueprint's sync, and that an archive taken before `0.5.2` has no copy, so the blueprint's `config.yaml` replaces its own.
   Verify: `grep -q 'survives' README.md` exits `0`, and `grep -q 'blueprint' examples/box/RESTORE.md` exits `0`.
-- [ ] 4.5 Set `version: 0.5.2` in `galaxy.yml` and `version: v0.5.2` in `examples/box/requirements.yml`, per [D10](design.md#d10).
+- [x] 4.5 Set `version: 0.5.2` in `galaxy.yml` and `version: v0.5.2` in `examples/box/requirements.yml`, per [D10](design.md#d10).
   Verify: `grep -q '^version: 0.5.2$' galaxy.yml` exits `0`, and `grep -q 'version: v0.5.2' examples/box/requirements.yml` exits `0`.

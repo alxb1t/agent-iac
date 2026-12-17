@@ -16,6 +16,9 @@ box `example`, `example <example@box.invalid>`. Where the KB sits among the repo
 A deployment's own `blueprint/config.yaml` or `SOUL.md` replaces the base file whole: keep `git-hook` in
 `plugins.enabled`, or the KB is never pushed, and keep the base `SOUL.md`'s paragraph naming `/opt/data/kb`.
 
+A setting the agent or the dashboard saves in `config.yaml` survives `apply` until the blueprint's `config.yaml`
+changes; that replaces the file whole. To undo a saved setting, edit the deployment's `blueprint/config.yaml`.
+
 ## 1 — The operator: the KB repo and its deploy key
 
 1. Make a **private** GitHub repo for the client's KB, e.g. `example/example-kb`. GitHub is the only host the box

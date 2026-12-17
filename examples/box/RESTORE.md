@@ -17,8 +17,9 @@ or once the client has bootstrapped a re-flashed Pi with their own key.
 1. Point `SOPS_AGE_KEY_FILE` at your age key file, e.g. `export SOPS_AGE_KEY_FILE=$HOME/client.age`, or put the key
    where sops looks by default. The same key decrypts `secrets.sops.yaml`.
 2. Run `make restore`. It downloads the newest archive, decrypts it on your machine, stops the agent, imports the
-   archive, starts the agent again and, with `kb:`, clones the knowledge base afresh. The decrypted copy is removed
-   from your machine and from the box.
+   archive, runs the blueprint's sync, starts the agent again and, with `kb:`, clones the knowledge base afresh. The
+   decrypted copy is removed from your machine and from the box. An archive taken before `0.5.2` has no copy of the
+   blueprint's `config.yaml`, so the blueprint's file replaces the archive's own.
 
 `make status` names the newest archive. To restore an older one, name it:
 

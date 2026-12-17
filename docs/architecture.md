@@ -80,6 +80,7 @@ env:                                           # the secret names the runtime re
 blueprint_mount: /opt/data                     # where the blueprint's files are copied before start
 environment:                                   # fixed variables, set on the container
   HERMES_DASHBOARD: "1"
+  S6_SERVICES_GRACETIME: "60000"               # ms the image's s6 waits for the gateway to end an answer
   WIKI_PATH: /opt/data/kb                      # the KB, cloned to <blueprint_mount>/kb
   OBSIDIAN_VAULT_PATH: /opt/data/kb
   GIT_HOOK_ROOTS: /opt/data/kb
@@ -125,7 +126,8 @@ This section decides how a secret reaches the box, and how a backup is proven.
 - The box keeps its newest five archives. The bucket's lock rule refuses to delete one younger than four days, and
   the box's token cannot lift it, so a compromised box cannot erase the newest nights.
 - A restore is one step, from the operator's or the client's machine: fetch, decrypt there, stop, import with the
-  manifest's `restore`, start. By hand, it is `age -d` and `hermes import`: the example's
+  manifest's `restore`, start. The box's `.config.yaml.blueprint` is cleared before the import and the blueprint sync
+  runs after it, so the blueprint's `config.yaml` and `SOUL.md` land. By hand, it is `age -d` and `hermes import`: the example's
   [RESTORE.md](../examples/box/RESTORE.md). A local archive, `.zip` or `.zip.age`, takes the same path with
   `make migrate ZIP=<path>`. A `.zip`'s `.env` is removed after the import, so the secrets come from sops: that is how
   a hand-installed Hermes moves into a box, per section 7 of the [host checklist](host.md). A `.zip.age` is a box's
@@ -155,6 +157,9 @@ This section decides what lives in which repo, and how knowledge reaches the cli
 - One private repo per client.
 - The collection ships `blueprints/base/`. The role copies the base first, then the deployment's `blueprint/`
   over it, whole file, no merge.
+- The sync compares the blueprint's `config.yaml` with `.config.yaml.blueprint`, the copy it wrote last, kept in the
+  volume; every other file is compared with the live file. A setting the agent saves in `config.yaml` stays until
+  the blueprint's file changes.
 
 **Knowledge base through git.**
 - `kb` in `box.yaml` names a private GitHub repo. `apply` clones it once into `/opt/data/kb`.
