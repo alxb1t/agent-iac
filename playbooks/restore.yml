@@ -96,6 +96,17 @@
         - name: Copy the blueprint into the volume
           ansible.builtin.command: /usr/local/bin/box-blueprint-sync
           changed_when: true
+      # A failed import may leave the archive's own copy, which would vouch for a half-written config.yaml.
+      # Why: 0007-config-and-restarts design D12; review R1.
+      rescue:
+        - name: Remove the copy a failed import left
+          ansible.builtin.command:
+            argv: [podman, unshare, rm, -rf, "{{ box_volume.stdout }}/.config.yaml.blueprint"]
+          changed_when: true
+
+        - name: Fail the restore
+          ansible.builtin.fail:
+            msg: The restore failed; the next apply writes the blueprint's config.yaml.
       always:
         # The zip holds the old install's .env in clear, so it goes first: a failed removal below skips the rest.
         # Why: card 0005-R5; 0007-config-and-restarts design D8.

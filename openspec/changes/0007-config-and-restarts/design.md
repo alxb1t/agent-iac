@@ -113,7 +113,7 @@ A missing copy is a write of both files, whether or not the live file already eq
  import fails, or the run is cut off ──▶ no copy ──▶ next apply or restore: blueprint's config.yaml, copy, restart
 ```
 
-The removal is one `rm -rf` of one name, with the service stopped. No state outlives the run but the missing copy, which every sync already repairs.
+The removal is one `rm -rf` of one name, with the service stopped, and a `rescue:` of the restore block runs it again when a step fails, since the import may have written the archive's own copy before it failed; the run then fails. A run cut off during the import runs no `rescue:` and may keep that copy. No state outlives the run but the missing copy, which every sync already repairs.
 
 ## Tests
 

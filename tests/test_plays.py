@@ -154,8 +154,20 @@ def test_restore_syncs_the_blueprint_after_the_import():
 # it; with no copy, the next apply writes the blueprint's. Why: 0007-config-and-restarts design D12.
 def test_restore_never_writes_the_last_synced_copy_back():
     block = task("playbooks/restore.yml", RESTORE_BLOCK)
-    touching = [t["name"] for t in walk([block]) if ".config.yaml.blueprint" in str({**t, "block": 0, "always": 0})]
-    assert touching == ["Remove the blueprint's last-synced copy"]
+    touching = [t["name"] for t in walk([block]) if ".config.yaml.blueprint" in str({**t, "block": 0, "always": 0, "rescue": 0})]
+    assert touching == ["Remove the blueprint's last-synced copy", "Remove the copy a failed import left"]
+
+
+# The import may write the archive's own copy before it fails; the rescue removes it again before the box starts.
+# Why: 0007-config-and-restarts design D12.
+def test_a_failed_restore_removes_the_copy_again_and_still_fails():
+    block = task("playbooks/restore.yml", RESTORE_BLOCK)
+    assert names(block["rescue"]) == ["Remove the copy a failed import left", "Fail the restore"]
+    assert argv(task("playbooks/restore.yml", "Remove the copy a failed import left")) == [
+        *("podman", "unshare", "rm", "-rf"),
+        "{{ box_volume.stdout }}/.config.yaml.blueprint",
+    ]
+    assert "ansible.builtin.fail" in block["rescue"][-1]
 
 
 EXAMPLE = ROOT / "examples" / "box"

@@ -7,8 +7,9 @@ remove `.config.yaml.blueprint` from the blueprint mount, import the archive int
 then replace `kb` under the blueprint mount with a fresh clone. No other step SHALL be needed for the agent to resume
 with its previous state. An archive that holds no `.config.yaml.blueprint`, a hand-installed Hermes's or a box's own
 from before this sync existed, gets the blueprint's `config.yaml` in place of its own.
-A restore that fails or is cut off after that removal leaves no `.config.yaml.blueprint`, so the next `apply` or
-`restore` writes the blueprint's `config.yaml`, and the settings saved in the box's own are lost. The decrypted archive SHALL be removed from both machines at the end, the copy on the box
+A restore that fails after that removal removes `.config.yaml.blueprint` again before the service starts, in case the
+import wrote the archive's own, so the next `apply` or `restore` writes the blueprint's `config.yaml`; a restore cut off
+during the import may keep the archive's copy. The settings saved in the box's own are lost. The decrypted archive SHALL be removed from both machines at the end, the copy on the box
 first among the steps that run after a failure. It SHALL print the archive's name before the download, and SHALL stop
 when the newest archive is dated after the time of the machine running it, unless the archive is named. Given
 `box_archive_file`, an absolute path on the machine running it, `restore` SHALL take that file instead of the bucket:
