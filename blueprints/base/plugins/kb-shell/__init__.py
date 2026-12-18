@@ -154,7 +154,7 @@ def _pull_before_write(tool_name, args, session_id):
     deadline = time.monotonic() + module._timeout("GIT_HOOK_HOOK_BUDGET_S", module._HOOK_BUDGET_S)
     for root in roots:
         folder = Path(root).resolve()
-        if any(path == folder or folder in path.parents for path in paths):
+        if any(path.is_relative_to(folder) for path in paths):
             repo = _repo(module, root)
             if repo:
                 module.pull_if_clean(repo, session_id, deadline)
