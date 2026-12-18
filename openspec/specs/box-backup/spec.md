@@ -10,9 +10,11 @@ and the status line.
 ### Requirement: Restore is one step
 `restore` SHALL fetch the newest archive (or a named one), decrypt it on the machine running it, stop the service,
 remove `.config.yaml.blueprint` from the blueprint mount, import the archive into the state volume with the manifest's
-`restore` command, run the box's installed blueprint sync, and start the service. When `box.yaml` sets `kb`, it SHALL
-also remove `kb.bundle` and `kb.bundle.branch` from the blueprint mount before the import and `kb` after it, and then,
-with the service running, make `kb` anew.
+`restore` command, run the box's installed blueprint sync, and start the service. Before that sync it SHALL choose what
+the sync writes as `config.yaml` as `apply` does (box-apply, *A saved model block outlives a blueprint change*), from
+the imported files and the blueprint the last `apply` staged. When `box.yaml` sets `kb`, it SHALL also remove
+`kb.bundle` and `kb.bundle.branch` from the blueprint mount before the import and `kb` after it, and then, with the
+service running, make `kb` anew.
 
 No other step SHALL be needed for the agent to resume with its previous state. An archive that holds no
 `.config.yaml.blueprint`, a hand-installed Hermes's or a box's own from before this sync existed, gets the blueprint's
@@ -106,6 +108,11 @@ archive, SHALL keep its `.env`.
 - **WHEN** `restore` runs with an archive of the box itself, taken after a sync that wrote `.config.yaml.blueprint`,
   and the blueprint's `config.yaml` is the one that copy holds
 - **THEN** `/opt/data/config.yaml` is the archive's, with the settings the agent saved
+
+#### Scenario: A box's own archive keeps its model through a blueprint change
+- **WHEN** `restore` runs with an archive of the box whose `.config.yaml.blueprint` holds the blueprint's `model` block,
+  and the blueprint's `config.yaml` differs from it in another key
+- **THEN** `/opt/data/config.yaml` is the blueprint's, with the archive's `model` block
 
 #### Scenario: A box's own older archive lands on the blueprint's config
 - **WHEN** `restore` runs with an archive of the box itself that holds no `.config.yaml.blueprint`

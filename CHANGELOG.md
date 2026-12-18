@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.6] - 2026-12-19
+
+Gate: local 1m15s · CI not read under mf-ship · 0.5.5: local 0m56s · CI not read under mf-ship
+
 ### Added
 
 - `contrib/setup-obsidian.sh` sets up the client's Obsidian on a Mac: a vault folder around a clone of the KB, with release `2.45.0` of the Git plugin, each file held to a pinned sha256, set to the clone. It stops before any write on another system, without `git`, `curl`, `shasum` or Obsidian, or when the vault folder is itself a work tree; a second run leaves the clone and the client's settings, and says what to set by hand.

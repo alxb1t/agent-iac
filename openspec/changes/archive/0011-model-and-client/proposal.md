@@ -1,5 +1,6 @@
 ---
 bump: patch
+version: v0.5.6
 after: [0010-kb-history]
 debt: [0007·R2, 0008·S4, 0008·S5, 0009·S7]
 ---
