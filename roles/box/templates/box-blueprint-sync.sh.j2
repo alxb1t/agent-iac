@@ -33,6 +33,8 @@ podman unshare sh -c '
     mv -f "$dst/.config.yaml.sync" "$dst/config.yaml"
     printf "config.yaml\n"
   fi
+  # $3 serves one sync, whether it was written or not: a later one that no choice preceded takes no older block.
+  if [ -f "$3" ]; then rm -f "$3"; fi
   set --
   for f in * .[!.]*; do
     if [ -e "$f" ] && [ "$f" != config.yaml ]; then set -- "$@" "./$f"; fi

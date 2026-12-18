@@ -109,7 +109,8 @@ includes it, `tasks_from: model.yml`, just before its sync, after the import.
 
 **The sync.** `box-blueprint-sync.sh.j2` passes `{{ box_config }}/{{ box.name }}/live-config.yaml` to the `sh -c` as
 `$3`. When it replaces the live file, its source is that file if it is a regular file, else the staged `config.yaml`;
-the copy is always the staged `config.yaml`, and the compare that decides to replace is unchanged.
+the copy is always the staged `config.yaml`, and the compare that decides to replace is unchanged. After that step it
+removes the staged live file, written or not, so a later sync that no choice preceded takes no older one.
 
 The comment before the second `rm -rf` of the copy says "while the entries were copied", which pays card 0007·R2. The
 `sh -c` body keeps no single quote.

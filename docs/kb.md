@@ -88,7 +88,8 @@ sh setup-obsidian.sh git@github.com:example/example-kb.git
 It makes the vault, `~/Documents/example-kb-vault` or the folder given as a second argument, clones the KB repo into it,
 and installs release `2.45.0` of the **Git** plugin, set to the clone. Then open the vault folder in Obsidian and trust
 it. The script needs git, e.g. from the Command Line Tools, and installs neither git nor Obsidian. A second run writes
-the plugin's pinned files again, leaves the clone and the client's settings, and says what to set by hand.
+the plugin's pinned files again, leaves the clone and the client's settings, and says what to set by hand. Where iCloud
+Drive syncs `Documents`, give a folder outside it as the second argument: iCloud's copies can break the clone's `.git`.
 
 The steps by hand, e.g. on another system:
 

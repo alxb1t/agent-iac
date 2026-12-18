@@ -36,7 +36,8 @@ the box user: a regular file only, never through a link, at most 1 MiB, logging 
 
 A file that does not parse, or a saved `model` block that is not a mapping of at most 16 plain values under plain keys,
 SHALL count as no saved block. The file staged for the sync SHALL lie outside the staged blueprint folder, readable by
-the box user alone, and staging it SHALL NOT report a change.
+the box user alone, and staging it SHALL NOT report a change. The sync SHALL remove it, whether or not it replaced
+`config.yaml`, so a later sync that no choice preceded takes none.
 
 #### Scenario: A login stays through a blueprint change
 - **WHEN** the live `model` block holds a login's provider and model, and `apply` runs with a blueprint that changed

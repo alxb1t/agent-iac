@@ -607,8 +607,9 @@ def test_blueprint_sync_writes_the_staged_live_file_and_the_blueprints_copy(rend
     assert (data / ".config.yaml.blueprint").read_text() == "a: 2\n"
     assert run_sync(render, tmp_path, config="a: 2\n")[0] == ""
     assert (data / "config.yaml").read_text() == LIVE_CONFIG
+    # The sync that wrote it removed it, so a later one that no choice preceded writes no older model block.
+    assert not staged_live.exists()
     # A folder at the staged live file's name is no file to write: the blueprint's is written.
-    staged_live.unlink()
     staged_live.mkdir()
     assert run_sync(render, tmp_path, config="a: 3\n")[0] == "config.yaml\n"
     assert (data / "config.yaml").read_text() == (data / ".config.yaml.blueprint").read_text() == "a: 3\n"
@@ -621,6 +622,9 @@ def test_blueprint_sync_leaves_an_unchanged_config_whatever_is_staged(render, tm
     assert run_sync(render, tmp_path, live=LIVE_CONFIG)[0] == ""
     assert live.read_text() == "a: 1\nonboarding: done\n"
     assert (tmp_path / "data" / ".config.yaml.blueprint").read_text() == "a: 1\n"
+    # The staged file does not wait for a changed blueprint: a later sync with no new choice writes the blueprint's.
+    assert run_sync(render, tmp_path, config="a: 2\n")[0] == "config.yaml\n"
+    assert live.read_text() == "a: 2\n"
 
 
 @pytest.mark.parametrize("live", ["a: 1\n", "b: 2\n"], ids=["live equals staged", "live differs"])
