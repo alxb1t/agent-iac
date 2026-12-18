@@ -160,6 +160,10 @@
       when: box_image.rc != 0
       changed_when: true
 
+    # Shared with restore: 0011-model-and-client design D3.
+    - name: Choose what the sync writes as config.yaml
+      ansible.builtin.import_tasks: model.yml
+
     - name: Copy the blueprint into the volume
       ansible.builtin.command: /usr/local/bin/box-blueprint-sync
       register: box_sync

@@ -5,7 +5,7 @@ The merge first, then the saved `model` block, then the client's script, then th
 ## Progress
 
 - [x] 1 — the deployment's config merged over the base · moderate
-- [ ] 2 — a saved model block kept through a blueprint change · hard
+- [x] 2 — a saved model block kept through a blueprint change · hard
 - [ ] 3 — the client's script and its pinned plugin · hard
 - [ ] 4 — the example, the documents, the upgrade note and the version 0.5.6 · moderate
 
@@ -25,16 +25,16 @@ The merge first, then the saved `model` block, then the client's script, then th
 
 ## 2 — a saved model block kept through a blueprint change
 
-- [ ] 2.1 Add `kept_config` to `plugins/module_utils/box_config.py` and the filter `box_kept_config` to
+- [x] 2.1 Add `kept_config` to `plugins/module_utils/box_config.py` and the filter `box_kept_config` to
   `plugins/filter/box_config.py`, per [D2](design.md#d2), with its tests in `tests/test_box_config.py`.
   Verify: `uv run pytest -q tests/test_box_config.py::test_a_saved_model_block_is_kept_while_the_blueprints_is_unchanged` exits `0`.
-- [ ] 2.2 Edit `roles/box/templates/box-blueprint-sync.sh.j2` per [D4](design.md#d4), its comment of card 0007·R2
+- [x] 2.2 Edit `roles/box/templates/box-blueprint-sync.sh.j2` per [D4](design.md#d4), its comment of card 0007·R2
   included; add [D4](design.md#d4)'s tests to `tests/test_templates.py`.
   Verify: `uv run pytest -q tests/test_templates.py::test_blueprint_sync_writes_the_staged_live_file_and_the_blueprints_copy` exits `0`, and `grep -q 'were copied' roles/box/templates/box-blueprint-sync.sh.j2` exits `0`.
-- [ ] 2.3 Write `roles/box/tasks/model.yml` per [D3](design.md#d3), and in `tests/test_plays.py` add its reader,
+- [x] 2.3 Write `roles/box/tasks/model.yml` per [D3](design.md#d3), and in `tests/test_plays.py` add its reader,
   `no_log` and live-config `ansible-playbook` tests of [Tests](design.md#tests).
   Verify: `uv run pytest -q tests/test_plays.py::test_the_config_reader_never_follows_a_link` exits `0`.
-- [ ] 2.4 Import `model.yml` in `roles/box/tasks/box.yml` and include it in `playbooks/restore.yml`, each before the
+- [x] 2.4 Import `model.yml` in `roles/box/tasks/box.yml` and include it in `playbooks/restore.yml`, each before the
   sync, per [D3](design.md#d3); add the test of that order to `tests/test_plays.py`.
   Verify: `uv run pytest -q tests/test_plays.py::test_apply_and_restore_choose_the_live_config_before_the_sync` exits `0`.
 

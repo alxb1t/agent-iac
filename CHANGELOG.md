@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A deployment's `blueprint/config.yaml` is merged over the base instead of replacing it: a mapping key by key, a list or a plain value whole. So a file that names a model keeps the base's plugins and skills; one that is no mapping fails `apply`.
+- A model and a login saved on the box stay through a blueprint change: when `apply` or `restore` replaces `config.yaml`, the new file keeps the live `model` block, unless the blueprint's own `model` block changed. The machine running `make` reads the volume and chooses; `.config.yaml.blueprint` stays the blueprint's file.
 
 ## [0.5.5] - 2026-12-18
 
