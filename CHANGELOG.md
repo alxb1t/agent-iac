@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-18
+
+Gate: local 0m58s · CI not read under mf-ship · 0.5.3: local 0m20s · CI not read under mf-ship
+
 ### Changed
 
 - `kb-shell` has `git-hook` pull the KB once in each turn, before a write tool too, so a note is not written on an old head.
