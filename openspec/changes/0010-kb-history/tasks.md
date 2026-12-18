@@ -4,16 +4,16 @@ The bundle goes into the nightly backup, then the restore reads it, then the dri
 
 ## Progress
 
-- [ ] 1 — the bundle in the nightly backup · moderate
+- [x] 1 — the bundle in the nightly backup · moderate
 - [ ] 2 — the restore rebuilds the KB from the bundle · hard
 - [ ] 3 — the drill, the documents and the version 0.5.5 · moderate
 
 ## 1 — the bundle in the nightly backup
 
-- [ ] 1.1 In `roles/box/templates/box-backup.sh.j2`, add the bundle step and the bundle's removal in the `trap`, per
+- [x] 1.1 In `roles/box/templates/box-backup.sh.j2`, add the bundle step and the bundle's removal in the `trap`, per
   [D1](design.md#d1).
   Verify: `grep -q 'kb.bundle' roles/box/templates/box-backup.sh.j2` exits `0`.
-- [ ] 1.2 In `tests/test_templates.py`, add `test_backup_puts_the_kb_bundle_in_the_archive_and_removes_it` and the
+- [x] 1.2 In `tests/test_templates.py`, add `test_backup_puts_the_kb_bundle_in_the_archive_and_removes_it` and the
   other backup tests of [Tests](design.md#tests), with `run_backup` and the `podman` stub extended as it says.
   Verify: `uv run pytest -q tests/test_templates.py -k "backup and bundle"` exits `0`.
 

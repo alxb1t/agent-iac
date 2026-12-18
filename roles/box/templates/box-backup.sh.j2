@@ -7,6 +7,8 @@ set -euo pipefail
 {% set zip = manifest.blueprint_mount ~ '/backups/agent-iac.zip' %}
 {% set sealed = box_config ~ '/' ~ box.name ~ '/backup.zip.age' %}
 {% set remote = 'r2:' ~ box_r2_bucket %}
+{% set kb = manifest.blueprint_mount ~ '/kb' %}
+{% set bundle = manifest.blueprint_mount ~ '/kb.bundle' %}
 # The box user owns the container, the volume and the rclone env, so it runs every step.
 job=$(cat <<'BOX'
 set -euo pipefail
@@ -20,9 +22,18 @@ exec 9>>{{ box_config }}/{{ box.name }}/backup.lock
 flock -n 9 || fail "another backup is running"
 # The plaintext zip stays in the volume. It and the encrypted file are removed when the script exits.
 # Why a file: rclone needs a known size to skip the HEAD that R2 refuses, 0006-backup-on-r2 design D1.
-trap 'podman exec --user 10000 {{ box.name }} rm -f {{ zip }} || true; rm -f {{ sealed }}' EXIT
+trap 'podman exec --user 10000 {{ box.name }} rm -f {{ zip }}{% if box.kb is defined %} {{ bundle }}{% endif %} || true; rm -f {{ sealed }}' EXIT
 
 archive={{ box.name }}-$(date -u +%Y%m%dT%H%M%SZ).zip.age
+{% if box.kb is defined %}
+# The KB history goes into the archive as a bundle, a file of every run too, so it is under the lock above.
+# Git runs in the container: the host has none. Why the removal comes first: 0010-kb-history design D1.
+podman exec --user 10000 {{ box.name }} sh -c 'set -e
+  rm -rf {{ bundle }} {{ bundle }}.lock
+  [ -d {{ kb }}/.git ] || exit 0
+  commit=$(git -C {{ kb }} rev-list -n 1 --all)
+  [ -z "$commit" ] || git -C {{ kb }} bundle create {{ bundle }} --all' || fail "the KB bundle failed"
+{% endif %}
 podman exec --user 10000 {{ box.name }} {{ manifest.backup | map('replace', '{archive}', zip) | map('quote') | join(' ') }} ||
   fail "the archive failed"
 data=$(podman volume inspect --format '{% raw %}{{ .Mountpoint }}{% endraw %}' {{ box.name }}-data) ||

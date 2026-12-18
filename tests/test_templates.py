@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import ARCHIVES, OTHER_BOX_ARCHIVES, ROOT, TEMPLATES
+from conftest import ARCHIVES, OTHER_BOX_ARCHIVES, ROOT, TEMPLATES, VALID_BOX
 
 # The lines each rendered file must hold: 0002-the-box design D14.
 NEEDLES = {
@@ -227,8 +227,10 @@ case "$1" in
   volume) echo "$DATA";;
   unshare) shift; exec "$@";;
   exec) case "$*" in
-    *" rm -f "*) rm -f "$DATA/backups/agent-iac.zip";;
-    *) mkdir -p "$DATA/backups"; echo zip > "$DATA/backups/agent-iac.zip";;
+    *" sh -c "*) exec sh -c "$(printf '%s' "$7" | sed "s#/opt/data#$DATA#g")";;
+    *" rm -f "*) shift 6; for f; do rm -f "$DATA${f#/opt/data}"; done;;
+    *) mkdir -p "$DATA/backups"; echo zip > "$DATA/backups/agent-iac.zip"
+      [ ! -f "$DATA/kb.bundle" ] || cp "$DATA/kb.bundle" "$BUNDLE_COPY";;
   esac;;
 esac""",
     "age": 'cat; exit "$AGE_RC"',
@@ -262,11 +264,12 @@ def run_backup(
     env_edit=lambda text: text,
     listing=ARCHIVES,
     rclone_env=True,
+    box=VALID_BOX,
 ):
     """Run box-backup against the stubs; return its exit code, the calls logged and the volume's zip path."""
     bin_dir, data = tmp_path / "bin", tmp_path / "data"
     bin_dir.mkdir()
-    data.mkdir()
+    data.mkdir(exist_ok=True)
     sealed_path(tmp_path).parent.mkdir(parents=True)
     for name, body in BACKUP_STUBS.items():
         stub(bin_dir, name, body)
@@ -275,13 +278,14 @@ def run_backup(
         env_file.write_text(env_edit(render("rclone.env.j2")))
     log.write_text("")
     script = tmp_path / "box-backup"
-    text = render("box-backup.sh.j2", box_rclone_env=str(env_file), box_config=str(tmp_path / "config"))
+    text = render("box-backup.sh.j2", box=box, box_rclone_env=str(env_file), box_config=str(tmp_path / "config"))
     script.write_text(edit(text))
     env = {
         "PATH": f"{bin_dir}:/usr/bin:/bin",
         "LOG": str(log),
         "DATA": str(data),
         "UPLOAD": str(upload),
+        "BUNDLE_COPY": str(tmp_path / "bundle.copy"),
         "LISTING": " ".join(listing),
         "COPYTO_RC": str(upload_rc),
         "AGE_RC": str(age_rc),
@@ -397,6 +401,100 @@ def test_zip_check_catches_a_dropped_trap(render, tmp_path):
     _, _, zip_path = run_backup(render, tmp_path, upload_rc=1, edit=drop_trap)
     assert zip_path.exists()
     assert sealed_path(tmp_path).exists()
+
+
+KB_BOX = {**VALID_BOX, "kb": KB}
+
+
+def git(cwd, *args):
+    """Return the stdout of a git command run in cwd, with no git config of this machine."""
+    env = {"PATH": "/usr/bin:/bin", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
+    for role in ("AUTHOR", "COMMITTER"):
+        env |= {f"GIT_{role}_NAME": "example", f"GIT_{role}_EMAIL": "example@example.invalid"}
+    return subprocess.run(["git", *args], cwd=cwd, env=env, capture_output=True, text=True, check=True).stdout
+
+
+def kb_clone(tmp_path, *subjects):
+    """Make the KB clone in run_backup's volume, with an empty commit per subject, and return its path."""
+    kb = tmp_path / "data" / "kb"
+    kb.mkdir(parents=True)
+    git(kb, "init", "-q", "-b", "main")
+    for subject in subjects:
+        git(kb, "commit", "-q", "--allow-empty", "-m", subject)
+    return kb
+
+
+def test_backup_puts_the_kb_bundle_in_the_archive_and_removes_it(render, tmp_path):
+    kb = kb_clone(tmp_path, "pushed")
+    git(tmp_path, "init", "-q", "--bare", "origin.git")
+    git(kb, "remote", "add", "origin", str(tmp_path / "origin.git"))
+    git(kb, "push", "-q", "origin", "main")
+    git(kb, "checkout", "-q", "-b", "side")
+    git(kb, "commit", "-q", "--allow-empty", "-m", "on a side branch")
+    git(kb, "checkout", "-q", "main")
+    git(kb, "commit", "-q", "--allow-empty", "-m", "never pushed")
+
+    code, log, _ = run_backup(render, tmp_path, box=KB_BOX)
+
+    assert code == 0
+    assert len(calls(log, "podman exec --user 10000 example sh -c ")) == 1
+    git(tmp_path, "clone", "-q", "--mirror", str(tmp_path / "bundle.copy"), "restored.git")
+    subjects = git(tmp_path / "restored.git", "log", "--all", "--format=%s").splitlines()
+    assert sorted(subjects) == ["never pushed", "on a side branch", "pushed"]
+    assert not (tmp_path / "data" / "kb.bundle").exists()
+
+
+# A file the agent puts at the bundle's name must not be archived as the KB: 0010-kb-history design D1.
+@pytest.mark.parametrize("clone", [False, True], ids=["no clone", "no commit"])
+def test_backup_without_a_kb_commit_makes_no_bundle(render, tmp_path, clone):
+    (tmp_path / "data").mkdir()
+    if clone:
+        kb_clone(tmp_path)
+    (tmp_path / "data" / "kb.bundle").write_text("planted\n")
+
+    code, log, _ = run_backup(render, tmp_path, box=KB_BOX)
+
+    assert code == 0
+    assert (tmp_path / "upload").exists()
+    assert not (tmp_path / "bundle.copy").exists()
+    assert calls(log, "logger ") == []
+
+
+def test_backup_removes_a_leftover_kb_bundle_lock(render, tmp_path):
+    kb_clone(tmp_path, "noted")
+    lock = tmp_path / "data" / "kb.bundle.lock"
+    lock.write_text("")
+
+    code, _, _ = run_backup(render, tmp_path, box=KB_BOX)
+
+    assert code == 0
+    assert (tmp_path / "bundle.copy").exists()
+    assert (tmp_path / "upload").exists()
+    assert not lock.exists()
+
+
+def test_backup_with_a_failed_kb_bundle_uploads_nothing(render, tmp_path):
+    kb = kb_clone(tmp_path)
+    (kb / "note.md").write_text("noted\n")
+    git(kb, "add", "note.md")
+    git(kb, "commit", "-q", "-m", "noted")
+    # A commit whose file is lost: git lists it, and cannot pack it.
+    blob = git(kb, "rev-parse", "HEAD:note.md").strip()
+    (kb / ".git" / "objects" / blob[:2] / blob[2:]).unlink()
+
+    code, log, zip_path = run_backup(render, tmp_path, box=KB_BOX)
+
+    assert code != 0
+    [err] = calls(log, "logger -p user.err ")
+    assert "the KB bundle failed" in err
+    assert calls(log, "rclone ") == []
+    assert not zip_path.exists()
+    assert not (tmp_path / "data" / "kb.bundle").exists()
+
+
+def test_backup_without_kb_has_no_bundle_step(render):
+    assert "kb.bundle" not in render("box-backup.sh.j2")
+    assert "kb.bundle" in render("box-backup.sh.j2", box=KB_BOX)
 
 
 # hermes backup copies the database safely while the gateway runs: 0004-the-handover design D5.
