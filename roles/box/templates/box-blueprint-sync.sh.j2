@@ -3,12 +3,15 @@
 # Rootless volume files belong to mapped ids that only `podman unshare` can write. Why: 0002-the-box design D8.
 set -eu
 staging={{ box_config }}/{{ box.name }}/blueprint
+live={{ box_config }}/{{ box.name }}/live-config.yaml
 data=$(podman volume inspect --format '{% raw %}{{ .Mountpoint }}{% endraw %}' {{ box.name }}-data)
 # The staged entries, not the staging root, and no directory times: the agent writes into the volume root
 # and its directories, and neither may read as a blueprint change. Each entry starts with "./", so rsync
 # never reads a name with a colon in it as host:path.
 # config.yaml goes through the copy kept beside it, as the agent rewrites the live file.
 # Why: 0007-config-and-restarts design D1, D4 and D11.
+# Where the play staged $live, the blueprint's file with the saved model block, that becomes the live file;
+# the copy stays the blueprint's own. Why: 0011-model-and-client design D4.
 podman unshare sh -c '
   set -eu
   dst=$1
@@ -22,12 +25,16 @@ podman unshare sh -c '
   fresh=no
   if [ -f config.yaml ] && ! { cmp -s config.yaml "$dst/.config.yaml.blueprint" && [ -e "$dst/config.yaml" ]; }; then
     fresh=yes
+    src=config.yaml
+    if [ -f "$3" ]; then src=$3; fi
     rm -rf "$dst/.config.yaml.blueprint"
-    put config.yaml "$dst/.config.yaml.sync"
+    put "$src" "$dst/.config.yaml.sync"
     rm -rf "$dst/config.yaml"
     mv -f "$dst/.config.yaml.sync" "$dst/config.yaml"
     printf "config.yaml\n"
   fi
+  # $3 serves one sync, whether it was written or not: a later one that no choice preceded takes no older block.
+  if [ -f "$3" ]; then rm -f "$3"; fi
   set --
   for f in * .[!.]*; do
     if [ -e "$f" ] && [ "$f" != config.yaml ]; then set -- "$@" "./$f"; fi
@@ -44,8 +51,9 @@ podman unshare sh -c '
   # The copy goes last: a failure above leaves none, and the retry writes config.yaml and prints it again.
   if [ "$fresh" = yes ]; then
     put config.yaml "$dst/.config.yaml.blueprint.sync"
-    # Again: the agent may have put a link to a folder here while rsync ran, and mv would move the file into it.
+    # Again: the agent may have put a link to a folder here while the entries were copied,
+    # and mv would move the file into it.
     rm -rf "$dst/.config.yaml.blueprint"
     mv -f "$dst/.config.yaml.blueprint.sync" "$dst/.config.yaml.blueprint"
   fi
-' sh "$data" "$staging"
+' sh "$data" "$staging" "$live"

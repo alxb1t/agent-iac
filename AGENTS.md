@@ -12,8 +12,9 @@ prose names `make gate` and never copies them. Today it validates the specs, lin
 syntax-checks the playbooks and runs the tests. A new command lands through a change whose cut names the gate
 recipe in a task. The tests need `sops` and `age` on `PATH`.
 
-In a sandbox that refuses local sockets, the `test_fetch_*` tests of `tests/test_plays.py` skip: run `make gate`
-outside one before trusting a change to the fetch.
+In a sandbox that refuses local sockets, the `ansible-playbook` tests of `tests/test_plays.py` skip, e.g. the
+`test_fetch_*` tests: only `make gate` outside one proves them, so run it there before trusting a change to the fetch
+or to the config the play stages.
 
 ## How a change is cut here
 

@@ -1,5 +1,6 @@
 """The playbooks and the role's tasks, read as YAML: the commands that can lose state or wedge an apply."""
 
+import base64
 import fnmatch
 import json
 import os
@@ -16,6 +17,7 @@ import jinja2
 import pytest
 import yaml
 
+from box_config import kept_config, merged_config
 from conftest import ARCHIVES, OTHER_BOX_ARCHIVES, ROOT, jinja_env
 
 
@@ -269,6 +271,14 @@ def short_tmp():
     shutil.rmtree(path)
 
 
+def run_playbook(playbook, env, *extra):
+    """Run a playbook file on this machine under env; return ansible-playbook's exit code and its output."""
+    argv = [Path(sys.executable).parent / "ansible-playbook", "-i", "localhost,", "-c", "local"]
+    argv += ["-e", f"ansible_python_interpreter={sys.executable}", *extra, playbook]
+    done = subprocess.run(argv, env=env, capture_output=True, text=True, check=False)
+    return done.returncode, done.stdout + done.stderr
+
+
 def run_fetch(sample_vars, tmp_path, short_tmp, listing=ARCHIVES, identity=True, extra_vars=None):
     """Run fetch.yml on this machine against the stubs; return ansible-playbook's exit code, its output, the calls."""
     bin_dir, home, log = tmp_path / "bin", tmp_path / "home", tmp_path / "log"
@@ -287,11 +297,8 @@ def run_fetch(sample_vars, tmp_path, short_tmp, listing=ARCHIVES, identity=True,
     if identity:
         (tmp_path / "key.txt").write_text("AGE-SECRET-KEY-EXAMPLE\n")
         env["SOPS_AGE_KEY_FILE"] = str(tmp_path / "key.txt")
-    playbook = Path(sys.executable).parent / "ansible-playbook"
-    argv = [playbook, "-i", "localhost,", "-c", "local", "-e", f"ansible_python_interpreter={sys.executable}"]
-    argv += ["-e", f"@{tmp_path / 'vars.json'}", tmp_path / "fetch.yml"]
-    done = subprocess.run(argv, env=env, capture_output=True, text=True, check=False)
-    return done.returncode, done.stdout + done.stderr, log.read_text().splitlines()
+    code, out = run_playbook(tmp_path / "fetch.yml", env, "-e", f"@{tmp_path / 'vars.json'}")
+    return code, out, log.read_text().splitlines()
 
 
 def test_fetch_names_and_decrypts_the_newest_archive(sample_vars, tmp_path, short_tmp):
@@ -530,6 +537,222 @@ def test_restore_clones_the_kb_bundle_only_with_kb_and_never_from_a_plain_zip():
     for t in use["block"]:
         if "ansible.builtin.command" in t:
             assert t["ansible.builtin.command"]["cmd"].startswith("podman exec --user 10000 {{ box.name }} "), t["name"]
+
+
+BOX_TASKS = "roles/box/tasks/box.yml"
+MERGE, STAGE_MERGED = "Merge the deployment's config.yaml over the base", "Stage the merged config.yaml"
+
+
+def stages_the_file(when, item, own):
+    """Evaluate the file loop's `when` for one item, box_own_config at own, as Ansible would."""
+    env = jinja2.Environment(undefined=jinja2.StrictUndefined)
+    env.tests["file"] = os.path.isfile
+    return bool(env.compile_expression(when)(item={"path": item}, box_own_config=str(own)))
+
+
+# A config.yaml that is no mapping fails the apply with nothing of the blueprint staged: 0011-model-and-client design D1.
+def test_the_merge_runs_before_anything_of_the_blueprint_is_staged(tmp_path):
+    block = task(BOX_TASKS, "Stage the blueprint")
+    assert names(block["block"]) == [MERGE, "Stage the blueprint directories", "Stage the blueprint files", STAGE_MERGED]
+
+    env, scope = jinja_env(), {"role_path": str(ROOT / "roles" / "box"), "box_dir": str(tmp_path)}
+    base, own = (
+        Path(env.from_string(block["vars"][name]).render(scope)).resolve() for name in ("box_base_config", "box_own_config")
+    )
+    assert base == ROOT / "blueprints" / "base" / "config.yaml"
+    assert own == (tmp_path / "blueprint" / "config.yaml").resolve()
+
+    when = task(BOX_TASKS, "Stage the blueprint files")["when"]
+    (tmp_path / "config.yaml").write_text("model: {}\n")
+    assert not stages_the_file(when, "config.yaml", tmp_path / "config.yaml")
+    assert stages_the_file(when, "SOUL.md", tmp_path / "config.yaml")
+    assert stages_the_file(when, "config.yaml", tmp_path / "missing.yaml")
+
+    assert task(BOX_TASKS, MERGE)["when"] == task(BOX_TASKS, STAGE_MERGED)["when"] == "box_own_config is file"
+    assert task(BOX_TASKS, STAGE_MERGED)["ansible.builtin.copy"] == {
+        "content": "{{ box_staged_config }}",
+        "dest": "{{ box_config }}/{{ box.name }}/blueprint/config.yaml",
+        "owner": "{{ box_user }}",
+        "group": "{{ box_user }}",
+        "mode": "0600",
+    }
+
+
+def run_tasks(tmp_path, short_tmp, path, picked, play_vars):
+    """Run the named tasks of a task file here, `owner` and `group` dropped; return the exit code and the output.
+
+    The collection is this repository, linked into a scratch collections path.
+    """
+    collection = tmp_path / "collections" / "ansible_collections" / "alxb1t" / "agent_iac"
+    if not collection.exists():
+        collection.parent.mkdir(parents=True)
+        collection.symlink_to(ROOT)
+    steps = [dict(task(path, name)) for name in picked]
+    for step in steps:
+        if "ansible.builtin.copy" in step:
+            copy = step["ansible.builtin.copy"]
+            step["ansible.builtin.copy"] = {k: v for k, v in copy.items() if k not in ("owner", "group")}
+    play = [{"hosts": "localhost", "gather_facts": False, "vars": play_vars, "tasks": steps}]
+    (tmp_path / "tasks.yml").write_text(yaml.safe_dump(play, sort_keys=False))
+    env = {**os.environ, "HOME": str(short_tmp), "TMPDIR": str(short_tmp), "ANSIBLE_HOME": str(short_tmp / ".ansible")}
+    env.update(ANSIBLE_COLLECTIONS_PATH=str(tmp_path / "collections"), ANSIBLE_NOCOLOR="1", ANSIBLE_NOCOWS="1")
+    return run_playbook(tmp_path / "tasks.yml", env)
+
+
+def test_ansible_merges_a_deployments_config_with_the_collections_filter(tmp_path, short_tmp):
+    base, own = ROOT / "blueprints" / "base" / "config.yaml", tmp_path / "config.yaml"
+    staged = tmp_path / "example" / "blueprint" / "config.yaml"
+    staged.parent.mkdir(parents=True)
+    own.write_text("model:\n  default: example/model\n")
+    play_vars = {"box": {"name": "example"}, "box_config": str(tmp_path)}
+    play_vars |= {"box_base_config": str(base), "box_own_config": str(own)}
+
+    code, out = run_tasks(tmp_path, short_tmp, BOX_TASKS, [MERGE, STAGE_MERGED], play_vars)
+
+    assert code == 0, out
+    assert staged.read_text() == merged_config(base.read_text(), own.read_text(), str(own))
+    assert yaml.safe_load(staged.read_text())["model"] == {"provider": "openrouter", "default": "example/model"}
+    assert staged.stat().st_mode & 0o777 == 0o600
+
+    staged.unlink()
+    own.write_text("- model\n")
+    code, out = run_tasks(tmp_path, short_tmp, BOX_TASKS, [MERGE, STAGE_MERGED], play_vars)
+    assert code != 0 and f"{own} does not parse as a YAML mapping" in out
+    assert not staged.exists()
+
+
+MODEL_TASKS = "roles/box/tasks/model.yml"
+KEEP, READ = "Keep the saved model block", "Read the config files"
+CHOOSE, STAGE_LIVE, DROP_LIVE = "Choose the model block to keep", "Stage the live config.yaml", "Drop the staged live config.yaml"
+MIB = 1 << 20
+
+
+def without(text, instead=""):
+    """Return an edit of the config reader that swaps text out, e.g. a guard for its twin."""
+
+    def edit(script):
+        assert text in script
+        return script.replace(text, instead)
+
+    return edit
+
+
+def read_configs(*paths, edit=lambda script: script, timeout=30):
+    """Run the play's config reader here on paths; return what it read of each, e.g. a missing file → b""."""
+    words = [sys.executable, "-I", "-c", edit(task(MODEL_TASKS, KEEP)["vars"]["box_read_configs"]), *map(str, paths)]
+    done = subprocess.run(words, capture_output=True, text=True, check=True, timeout=timeout)
+    return [base64.b64decode(text) for text in json.loads(done.stdout)]
+
+
+# The agent owns the volume, so what the play reads of it is bounded: 0011-model-and-client design D3.
+def test_the_config_reader_reads_a_regular_file(tmp_path):
+    staged, at_the_limit, too_long, folder = (tmp_path / name for name in ("staged", "limit", "long", "folder"))
+    staged.write_bytes("model:\n  default: é\n".encode())
+    at_the_limit.write_bytes(b"a" * MIB)
+    too_long.write_bytes(b"a" * (MIB + 1))
+    folder.mkdir()
+    read = read_configs(staged, tmp_path / "missing", at_the_limit, too_long, folder)
+    assert read == [staged.read_bytes(), b"", b"a" * MIB, b"", b""]
+
+    # A pipe with no writer would hold the open, and one with a writer would be read as the file.
+    pipe = tmp_path / "pipe"
+    os.mkfifo(pipe)
+    assert read_configs(pipe) == [b""]
+    with pytest.raises(subprocess.TimeoutExpired):
+        read_configs(pipe, edit=without(" | os.O_NONBLOCK"), timeout=1)
+    writer = os.open(pipe, os.O_RDWR | os.O_NONBLOCK)
+    try:
+        os.write(writer, b"model: {}\n")
+        assert read_configs(pipe) == [b""]
+        assert read_configs(pipe, edit=without("stat.S_ISREG(os.fstat(fd).st_mode)", "True")) == [b"model: {}\n"]
+    finally:
+        os.close(writer)
+
+
+def test_the_config_reader_never_follows_a_link(tmp_path):
+    target, link, dangling = tmp_path / "target", tmp_path / "link", tmp_path / "dangling"
+    target.write_text("model:\n  provider: example\n")
+    link.symlink_to(target)
+    dangling.symlink_to(tmp_path / "missing")
+    assert read_configs(link, dangling) == [b"", b""]
+    assert read_configs(link, edit=without(" | os.O_NOFOLLOW")) == [target.read_bytes()]
+
+
+# The files hold a login's choice, and a staged choice is no change of the box: 0011-model-and-client design D3.
+def test_the_config_tasks_log_no_content_and_report_no_change():
+    steps = task(MODEL_TASKS, KEEP)["block"]
+    assert names(steps) == ["Read the data volume's path", READ, CHOOSE, STAGE_LIVE, DROP_LIVE]
+    assert [t["name"] for t in steps if t.get("no_log") is True] == [READ, CHOOSE, STAGE_LIVE]
+    # set_fact reports no change by itself.
+    assert [t["name"] for t in steps if t.get("changed_when") is False] == [n for n in names(steps) if n != CHOOSE]
+    assert task(MODEL_TASKS, STAGE_LIVE)["ansible.builtin.copy"] == {
+        "content": "{{ box_live_config }}",
+        "dest": "{{ box_live_file }}",
+        "owner": "{{ box_user }}",
+        "group": "{{ box_user }}",
+        "mode": "0600",
+    }
+    assert task(MODEL_TASKS, DROP_LIVE)["ansible.builtin.file"] == {"path": "{{ box_live_file }}", "state": "absent"}
+    env = jinja_env()
+    for chosen, staged in (("model: {}\n", True), ("", False)):
+        whens = (env.compile_expression(task(MODEL_TASKS, name)["when"]) for name in (STAGE_LIVE, DROP_LIVE))
+        assert [bool(when(box_live_config=chosen)) for when in whens] == [staged, not staged]
+
+
+def test_ansible_stages_the_live_config_with_the_collections_filter(tmp_path, short_tmp):
+    staged = b"model:\n  provider: openrouter\nplugins:\n  enabled:\n  - git-hook\n"
+    copy = b"model:\n  provider: openrouter\n"
+    live = b"model:\n  provider: example-login\nonboarding: done\n"
+    live_file = tmp_path / "example" / "live-config.yaml"
+    live_file.parent.mkdir()
+
+    def run(*files):
+        read = json.dumps([base64.b64encode(file).decode() for file in files])
+        play_vars = {"box_live_file": str(live_file), "box_configs": {"stdout": read}}
+        return run_tasks(tmp_path, short_tmp, MODEL_TASKS, [CHOOSE, STAGE_LIVE, DROP_LIVE], play_vars)
+
+    code, out = run(staged, copy, live)
+    assert code == 0, out
+    assert live_file.read_text() == kept_config(staged, copy, live) != ""
+    assert live_file.stat().st_mode & 0o777 == 0o600
+    assert "changed=0" in out and "example-login" not in out
+
+    code, out = run(staged, copy, b"")
+    assert code == 0, out
+    assert not live_file.exists() and "changed=0" in out
+
+
+SYNC = "Copy the blueprint into the volume"
+
+
+# Restore chooses as apply does, and the sync writes the file the play staged: 0011-model-and-client design D3, D4.
+def test_apply_and_restore_choose_the_live_config_before_the_sync(render, sample_vars):
+    apply_steps = task(BOX_TASKS, "Run as the box user, on its bus")["block"]
+    assert apply_steps[names(apply_steps).index(SYNC) - 1]["ansible.builtin.import_tasks"] == "model.yml"
+    restore_steps = task("playbooks/restore.yml", RESTORE_BLOCK)["block"]
+    choose = restore_steps[names(restore_steps).index(SYNC) - 1]
+    assert choose["ansible.builtin.include_role"] == {"name": "alxb1t.agent_iac.box", "tasks_from": "model.yml"}
+    assert names(restore_steps).index("Import the archive") < restore_steps.index(choose)
+
+    sync = render("box-blueprint-sync.sh.j2").splitlines()
+    assigned = dict(line.split("=", 1) for line in sync if line.startswith(("staging=", "live=")))
+    assert sync[-1].split() == ["'", "sh", '"$data"', '"$staging"', '"$live"']
+    env, scope = jinja_env(), {**sample_vars, "box_data": {"stdout": "/v"}}
+    live_file = env.from_string(task(MODEL_TASKS, KEEP)["vars"]["box_live_file"]).render(scope)
+    assert live_file == assigned["live"] and not live_file.startswith(f"{assigned['staging']}/")
+
+    look = task(MODEL_TASKS, "Read the data volume's path")
+    assert [env.from_string(word).render(scope) for word in argv(look)] == [
+        *("podman", "volume", "inspect", "--format", "{{ .Mountpoint }}", "example-data"),
+    ]
+    assert look["register"] == "box_data"
+    read = argv(task(MODEL_TASKS, READ))
+    assert read[:6] == ["podman", "unshare", "python3", "-I", "-c", "{{ box_read_configs }}"]
+    assert [env.from_string(word).render(scope) for word in read[6:]] == [
+        f"{assigned['staging']}/config.yaml",
+        "/v/.config.yaml.blueprint",
+        "/v/config.yaml",
+    ]
 
 
 TASKS = "roles/box/tasks"

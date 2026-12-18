@@ -1,0 +1,74 @@
+---
+# The host has no YAML parser: the play reads the volume, and the machine running make chooses what the sync writes.
+# Why: 0011-model-and-client design D2 and D3. Its own user and bus: restore includes it outside box.yml.
+- name: Keep the saved model block
+  become: true
+  become_user: "{{ box_user }}"
+  environment: "{{ box_user_env }}"
+  vars:
+    box_live_file: "{{ box_config }}/{{ box.name }}/live-config.yaml"
+    # The agent owns the volume: a file is read where it is a regular file of at most 1 MiB, never through a link,
+    # and anything else reads as no file.
+    box_read_configs: |
+      import base64, json, os, stat, sys
+
+      LIMIT = 1 << 20
+
+      def read(path):
+          try:
+              fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+          except OSError:
+              return b""
+          if not stat.S_ISREG(os.fstat(fd).st_mode):
+              return b""
+          with os.fdopen(fd, "rb") as f:
+              data = f.read(LIMIT + 1)
+          return data if len(data) <= LIMIT else b""
+
+      print(json.dumps([base64.b64encode(read(path)).decode() for path in sys.argv[1:]]))
+  block:
+    - name: Read the data volume's path
+      ansible.builtin.command:
+        argv: [podman, volume, inspect, --format, "{% raw %}{{ .Mountpoint }}{% endraw %}", "{{ box.name }}-data"]
+      register: box_data
+      changed_when: false
+
+    - name: Read the config files
+      ansible.builtin.command:
+        argv:
+          - podman
+          - unshare
+          - python3
+          - -I
+          - -c
+          - "{{ box_read_configs }}"
+          - "{{ box_config }}/{{ box.name }}/blueprint/config.yaml"
+          - "{{ box_data.stdout }}/.config.yaml.blueprint"
+          - "{{ box_data.stdout }}/config.yaml"
+      register: box_configs
+      changed_when: false
+      no_log: true
+
+    - name: Choose the model block to keep
+      ansible.builtin.set_fact:
+        box_live_config: "{{ box_configs.stdout | from_json | alxb1t.agent_iac.box_kept_config }}"
+      no_log: true
+
+    - name: Stage the live config.yaml
+      ansible.builtin.copy:
+        content: "{{ box_live_config }}"
+        dest: "{{ box_live_file }}"
+        owner: "{{ box_user }}"
+        group: "{{ box_user }}"
+        mode: "0600"
+      changed_when: false
+      no_log: true
+      when: box_live_config | length > 0
+
+    # So no older choice is used.
+    - name: Drop the staged live config.yaml
+      ansible.builtin.file:
+        path: "{{ box_live_file }}"
+        state: absent
+      changed_when: false
+      when: box_live_config | length == 0

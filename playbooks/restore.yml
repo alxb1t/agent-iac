@@ -109,6 +109,13 @@
           changed_when: true
           when: box.kb is defined
 
+        # As apply does, from the imported files and the blueprint the last apply staged.
+        # Why: 0011-model-and-client design D3.
+        - name: Choose what the sync writes as config.yaml
+          ansible.builtin.include_role:
+            name: alxb1t.agent_iac.box
+            tasks_from: model.yml
+
         - name: Copy the blueprint into the volume
           ansible.builtin.command: /usr/local/bin/box-blueprint-sync
           changed_when: true

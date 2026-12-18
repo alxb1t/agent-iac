@@ -544,8 +544,11 @@ def test_blueprint_sync_hands_rsync_local_names(render, tmp_path):
     assert "./notes:2026.md" in args.read_text().splitlines()
 
 
-def run_sync(render, tmp_path, config="a: 1\n", rsync_out="", rsync_fails=False, rsync_does=":"):
-    """Run the rendered blueprint sync on tmp_path's volume, e.g. a first run → ("config.yaml\\n", [])."""
+def run_sync(render, tmp_path, config="a: 1\n", rsync_out="", rsync_fails=False, rsync_does=":", live=None):
+    """Run the rendered blueprint sync on tmp_path's volume, e.g. a first run → ("config.yaml\\n", []).
+
+    `live` is staged beside the blueprint folder as live-config.yaml.
+    """
     bin_dir, data = tmp_path / "bin", tmp_path / "data"
     staging = tmp_path / "config" / "example" / "blueprint"
     for d in (bin_dir, data, staging):
@@ -554,6 +557,8 @@ def run_sync(render, tmp_path, config="a: 1\n", rsync_out="", rsync_fails=False,
         (staging / "config.yaml").unlink(missing_ok=True)
     else:
         (staging / "config.yaml").write_text(config)
+    if live is not None:
+        (staging.parent / "live-config.yaml").write_text(live)
     stub(bin_dir, "podman", 'case "$1" in volume) echo "$DATA";; unshare) shift; exec "$@";; esac')
     logs = 'printf "%s\\n" "$@" > "$ARGS"; [ -z "$RSYNC_OUT" ] || echo "$RSYNC_OUT"'
     stub(bin_dir, "rsync", "exit 23" if rsync_fails else f"{rsync_does}; {logs}")
@@ -588,6 +593,38 @@ def test_blueprint_sync_replaces_the_config_whole_when_the_blueprint_changed(ren
     assert run_sync(render, tmp_path, config="a: 2\n")[0] == "config.yaml\n"
     assert (tmp_path / "data" / "config.yaml").read_text() == "a: 2\n"
     assert (tmp_path / "data" / ".config.yaml.blueprint").read_text() == "a: 2\n"
+
+
+LIVE_CONFIG = "a: 2\nmodel:\n  provider: example-login\n"
+
+
+# The play stages live-config.yaml where a saved model block is kept: 0011-model-and-client design D4.
+def test_blueprint_sync_writes_the_staged_live_file_and_the_blueprints_copy(render, tmp_path):
+    run_sync(render, tmp_path)
+    data, staged_live = tmp_path / "data", tmp_path / "config" / "example" / "live-config.yaml"
+    assert run_sync(render, tmp_path, config="a: 2\n", live=LIVE_CONFIG)[0] == "config.yaml\n"
+    assert (data / "config.yaml").read_text() == LIVE_CONFIG
+    assert (data / ".config.yaml.blueprint").read_text() == "a: 2\n"
+    assert run_sync(render, tmp_path, config="a: 2\n")[0] == ""
+    assert (data / "config.yaml").read_text() == LIVE_CONFIG
+    # The sync that wrote it removed it, so a later one that no choice preceded writes no older model block.
+    assert not staged_live.exists()
+    # A folder at the staged live file's name is no file to write: the blueprint's is written.
+    staged_live.mkdir()
+    assert run_sync(render, tmp_path, config="a: 3\n")[0] == "config.yaml\n"
+    assert (data / "config.yaml").read_text() == (data / ".config.yaml.blueprint").read_text() == "a: 3\n"
+
+
+def test_blueprint_sync_leaves_an_unchanged_config_whatever_is_staged(render, tmp_path):
+    run_sync(render, tmp_path)
+    live = tmp_path / "data" / "config.yaml"
+    live.write_text("a: 1\nonboarding: done\n")
+    assert run_sync(render, tmp_path, live=LIVE_CONFIG)[0] == ""
+    assert live.read_text() == "a: 1\nonboarding: done\n"
+    assert (tmp_path / "data" / ".config.yaml.blueprint").read_text() == "a: 1\n"
+    # The staged file does not wait for a changed blueprint: a later sync with no new choice writes the blueprint's.
+    assert run_sync(render, tmp_path, config="a: 2\n")[0] == "config.yaml\n"
+    assert live.read_text() == "a: 2\n"
 
 
 @pytest.mark.parametrize("live", ["a: 1\n", "b: 2\n"], ids=["live equals staged", "live differs"])
