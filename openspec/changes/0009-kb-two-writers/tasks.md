@@ -6,7 +6,7 @@ The pull, the merge, the stop, then the words and the version.
 
 - [x] 1 — the pull once a turn, before a write too, and the lookup tried again · moderate
 - [x] 2 — the turn's end: what is ahead is merged and pushed, both versions kept · hard
-- [ ] 3 — the stop's drain time · moderate
+- [x] 3 — the stop's drain time · moderate
 - [ ] 4 — the words, the documents, the upgrade note and the version 0.5.4 · moderate
 
 ## 1 — the pull once a turn, before a write too, and the lookup tried again
@@ -44,10 +44,10 @@ The pull, the merge, the stop, then the words and the version.
 
 ## 3 — the stop's drain time
 
-- [ ] 3.1 Per [D9](design.md#d9), set the drain time in `runtimes/hermes.yaml`; in `tests/test_templates.py` add its
+- [x] 3.1 Per [D9](design.md#d9), set the drain time in `runtimes/hermes.yaml`; in `tests/test_templates.py` add its
   `box.container.j2` needle, extend `stop_gaps`, and add `test_stop_gap_check_names_a_drain_too_close_to_the_grace`.
   Verify: `uv run pytest -q tests/test_templates.py::test_stop_gap_check_names_a_drain_too_close_to_the_grace tests/test_templates.py::test_the_stop_times_are_in_order_and_ten_seconds_apart` exits `0`.
-- [ ] 3.2 Add the line of [D9](design.md#d9) to the manifest excerpt of `docs/architecture.md`.
+- [x] 3.2 Add the line of [D9](design.md#d9) to the manifest excerpt of `docs/architecture.md`.
   Verify: `grep -q 'HERMES_RESTART_DRAIN_TIMEOUT: "30"' docs/architecture.md` exits `0`.
 
 ## 4 — the words, the documents, the upgrade note and the version 0.5.4

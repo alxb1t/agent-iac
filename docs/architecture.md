@@ -81,6 +81,7 @@ blueprint_mount: /opt/data                     # where the blueprint's files are
 environment:                                   # fixed variables, set on the container
   HERMES_DASHBOARD: "1"
   S6_SERVICES_GRACETIME: "60000"               # ms the image's s6 waits for the gateway to end an answer
+  HERMES_RESTART_DRAIN_TIMEOUT: "30"           # s the gateway gives an answer in progress before it cuts it
   WIKI_PATH: /opt/data/kb                      # the KB, cloned to <blueprint_mount>/kb
   OBSIDIAN_VAULT_PATH: /opt/data/kb
   GIT_HOOK_ROOTS: /opt/data/kb

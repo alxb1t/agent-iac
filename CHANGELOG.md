@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `kb-shell` asks again after a failed lookup of the KB, and does nothing when `git-hook` lacks a name it uses.
 - At a turn's end `kb-shell` fetches, merges and pushes what the KB is ahead of its remote, under `git-hook`'s lock and within 20 s, so a KB the client pushed past ends level, and a note the shell commits itself is pushed.
 - A note changed on both sides is kept twice: the remote's keeps the name, the box's goes to `note.box-<UTC time>.md`. A merge that cannot be finished is aborted and logged at each turn, and the agent is told once a session.
+- A stop gives an answer in progress up to 30 s before it is cut: the manifest sets `HERMES_RESTART_DRAIN_TIMEOUT`, and a test holds it at least 30 s under the 60 s of grace.
 
 ## [0.5.3] - 2026-12-17
 

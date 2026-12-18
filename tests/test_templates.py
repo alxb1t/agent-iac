@@ -26,6 +26,7 @@ NEEDLES = {
         'Environment="HERMES_DASHBOARD=1"',
         'Environment="GIT_HOOK_ROOTS=/opt/data/kb"',
         'Environment="S6_SERVICES_GRACETIME=60000"',
+        'Environment="HERMES_RESTART_DRAIN_TIMEOUT=30"',
         "PublishPort=100.64.0.1:9119:9119",
     ],
     "rclone.env.j2": [
@@ -135,15 +136,21 @@ def test_quadlet_without_kb_has_no_kb_line(render):
 
 
 STOP_GAP = 10
+DRAIN_GAP = 30
 
 
 def stop_gaps(text):
-    """Return the stop-time pairs less than 10 s apart, e.g. StopTimeout 100 over TimeoutStopSec 75 → ["StopTimeout, TimeoutStopSec"]."""
+    """Return the stop-time pairs too close, e.g. StopTimeout 100 over TimeoutStopSec 75 → ["StopTimeout, TimeoutStopSec"]."""
+    drain = int(re.search(r'"HERMES_RESTART_DRAIN_TIMEOUT=(\d+)"', text).group(1))
     grace = int(re.search(r'"S6_SERVICES_GRACETIME=(\d+)"', text).group(1)) / 1000
     stop = int(re.search(r"^StopTimeout=(\d+)$", text, re.M).group(1))
     kill = int(re.search(r"^TimeoutStopSec=(\d+)$", text, re.M).group(1))
-    pairs = [("S6_SERVICES_GRACETIME", grace, "StopTimeout", stop), ("StopTimeout", stop, "TimeoutStopSec", kill)]
-    return [f"{low}, {high}" for low, a, high, b in pairs if b - a < STOP_GAP]
+    pairs = [
+        ("HERMES_RESTART_DRAIN_TIMEOUT", drain, "S6_SERVICES_GRACETIME", grace, DRAIN_GAP),
+        ("S6_SERVICES_GRACETIME", grace, "StopTimeout", stop, STOP_GAP),
+        ("StopTimeout", stop, "TimeoutStopSec", kill, STOP_GAP),
+    ]
+    return [f"{low}, {high}" for low, a, high, b, gap in pairs if b - a < gap]
 
 
 def test_the_stop_times_are_in_order_and_ten_seconds_apart(render):
@@ -153,6 +160,11 @@ def test_the_stop_times_are_in_order_and_ten_seconds_apart(render):
 def test_stop_gap_check_names_the_pair_swapped_out_of_order(render):
     text = render("box.container.j2").replace("StopTimeout=75", "StopTimeout=100").replace("TimeoutStopSec=100", "TimeoutStopSec=75")
     assert stop_gaps(text) == ["StopTimeout, TimeoutStopSec"]
+
+
+def test_stop_gap_check_names_a_drain_too_close_to_the_grace(render):
+    text = render("box.container.j2").replace("HERMES_RESTART_DRAIN_TIMEOUT=30", "HERMES_RESTART_DRAIN_TIMEOUT=31")
+    assert stop_gaps(text) == ["HERMES_RESTART_DRAIN_TIMEOUT, S6_SERVICES_GRACETIME"]
 
 
 def github_ssh_options(text):
