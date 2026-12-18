@@ -6,7 +6,7 @@ The bundle goes into the nightly backup, then the restore reads it, then the dri
 
 - [x] 1 — the bundle in the nightly backup · moderate
 - [x] 2 — the restore rebuilds the KB from the bundle · hard
-- [ ] 3 — the drill, the documents and the version 0.5.5 · moderate
+- [x] 3 — the drill, the documents and the version 0.5.5 · moderate
 
 ## 1 — the bundle in the nightly backup
 
@@ -30,19 +30,19 @@ The bundle goes into the nightly backup, then the restore reads it, then the dri
 
 ## 3 — the drill, the documents and the version 0.5.5
 
-- [ ] 3.1 In `playbooks/restore_drill.yml`, extend `box_drill_check` per [D4](design.md#d4).
+- [x] 3.1 In `playbooks/restore_drill.yml`, extend `box_drill_check` per [D4](design.md#d4).
   Verify: `grep -q 'kb: ' playbooks/restore_drill.yml` exits `0`.
-- [ ] 3.2 In `tests/test_plays.py`, add `test_the_drill_counts_the_kb_bundle_commits` and the other drill tests of
+- [x] 3.2 In `tests/test_plays.py`, add `test_the_drill_counts_the_kb_bundle_commits` and the other drill tests of
   [Tests](design.md#tests), with the changed expectation it names.
   Verify: `uv run pytest -q tests/test_plays.py -k "drill and bundle"` exits `0`.
-- [ ] 3.3 In `docs/kb.md`, rewrite the restore sentences under the diagram and the end of section 1's step 4, per
+- [x] 3.3 In `docs/kb.md`, rewrite the restore sentences under the diagram and the end of section 1's step 4, per
   [D5](design.md#d5).
   Verify: `grep -q 'RESTORE.md' docs/kb.md` exits `0`.
-- [ ] 3.4 In `examples/box/RESTORE.md`, rewrite what step 2 says of the KB and add `## A KB wiped on GitHub`, per
+- [x] 3.4 In `examples/box/RESTORE.md`, rewrite what step 2 says of the KB and add `## A KB wiped on GitHub`, per
   [D5](design.md#d5).
   Verify: `grep -q 'kb.bundle' examples/box/RESTORE.md` exits `0`.
-- [ ] 3.5 In `docs/architecture.md`, name the bundle in the backup, restore and drill bullets, per [D5](design.md#d5).
+- [x] 3.5 In `docs/architecture.md`, name the bundle in the backup, restore and drill bullets, per [D5](design.md#d5).
   Verify: `grep -q 'kb.bundle' docs/architecture.md` exits `0`.
-- [ ] 3.6 Set `0.5.5` in `galaxy.yml`, `v0.5.5` in `examples/box/requirements.yml` and in the bootstrap URL of
+- [x] 3.6 Set `0.5.5` in `galaxy.yml`, `v0.5.5` in `examples/box/requirements.yml` and in the bootstrap URL of
   `docs/host.md`, per [D6](design.md#d6).
   Verify: `grep -q 'agent-iac/v0.5.5/contrib/bootstrap-pi.sh' docs/host.md` exits `0`, and `grep -q '^version: 0.5.5$' galaxy.yml` exits `0`, and `grep -q 'version: v0.5.5' examples/box/requirements.yml` exits `0`.

@@ -663,7 +663,7 @@ def test_without_a_kb_bundle_nothing_is_cloned(tmp_path):
 def run_drill_check(home):
     """Run the drill's check on a folder standing in for the imported volume; return the finished process."""
     script = plays("playbooks/restore_drill.yml")[-1]["vars"]["box_drill_check"]
-    return subprocess.run([sys.executable, "-c", script, str(home)], capture_output=True, text=True, check=False)
+    return subprocess.run([sys.executable, "-c", script, str(home)], env=GIT_ENV, capture_output=True, text=True, check=False)
 
 
 def make_state(home, sessions=True):
@@ -679,7 +679,31 @@ def make_state(home, sessions=True):
 def test_the_drill_check_passes_a_sound_state_and_counts_its_sessions(tmp_path):
     make_state(tmp_path)
     done = run_drill_check(tmp_path)
-    assert (done.returncode, done.stdout) == (0, "sessions: 2\n")
+    assert (done.returncode, done.stdout) == (0, "sessions: 2\nkb: no history in this archive\n")
+
+
+# A bare clone proves the bundle can be cloned, and the count covers every branch: 0010-kb-history design D4.
+def test_the_drill_counts_the_kb_bundle_commits(tmp_path):
+    data, _ = bundled_kb(tmp_path)
+    work = tmp_path / "work"
+    git(work, "switch", "-q", "-c", "aside")
+    git(work, "commit", "-q", "--allow-empty", "-m", "on a side branch")
+    git(work, "switch", "-q", "main")
+    git(work, "bundle", "create", "-q", str(data / "kb.bundle"), "--all")
+    make_state(data)
+
+    done = run_drill_check(data)
+
+    assert (done.returncode, done.stdout) == (0, "sessions: 2\nkb: 3 commits\n")
+
+
+def test_the_drill_fails_on_a_broken_kb_bundle(tmp_path):
+    make_state(tmp_path)
+    (tmp_path / "kb.bundle").write_text("not a bundle\n")
+
+    done = run_drill_check(tmp_path)
+
+    assert done.returncode != 0 and done.stderr.splitlines()[-1] == "drill failed: the KB bundle"
 
 
 @pytest.mark.parametrize(

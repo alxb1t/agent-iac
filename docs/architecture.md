@@ -123,7 +123,8 @@ This section decides how a secret reaches the box, and how a backup is proven.
 **Backups: an encrypted archive in the client's bucket.**
 - At 04:00, cron runs the manifest's `backup` in the running container, and `age` encrypts the zip to the keys of
   `.sops.yaml`, into a file on the box's disk. `rclone copyto` uploads that file to the R2 bucket in `box.yaml`, and
-  the script removes it when it exits. The agent keeps running.
+  the script removes it when it exits. The agent keeps running. With a `kb`, the script first writes the KB's history
+  to `kb.bundle` in the volume, so the archive holds it, and removes that file too.
 - The box keeps its newest five archives. The bucket's lock rule refuses to delete one younger than four days, and
   the box's token cannot lift it, so a compromised box cannot erase the newest nights.
 - A restore is one step, from the operator's or the client's machine: fetch, decrypt there, stop, import with the
@@ -133,9 +134,11 @@ This section decides how a secret reaches the box, and how a backup is proven.
   [RESTORE.md](../examples/box/RESTORE.md). A local archive, `.zip` or `.zip.age`, takes the same path with
   `make migrate ZIP=<path>`. A `.zip`'s `.env` is removed after the import, so the secrets come from sops: that is how
   a hand-installed Hermes moves into a box, per section 7 of the [host checklist](host.md). A `.zip.age` is a box's
-  own, and keeps its `.env`.
-- A **restore drill** imports the newest archive into a scratch volume and checks its database. It needs a box and
-  a bucket, so it gates the acceptance by hand, not a release: v0.4.0 rewrote the backup and shipped without one.
+  own, and keeps its `.env`. With a `kb`, the restore rebuilds the KB from the archive's `kb.bundle`, then fetches its
+  remote; a `.zip`, or an archive with no bundle, clones it from the remote.
+- A **restore drill** imports the newest archive into a scratch volume and checks its database. Where the archive holds a
+  `kb.bundle`, it clones it and counts the commits. It needs a box and a bucket, so it gates the acceptance by hand, not
+  a release: v0.4.0 rewrote the backup and shipped without one.
 
 ## The tiers
 

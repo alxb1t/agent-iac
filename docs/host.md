@@ -79,7 +79,7 @@ From a machine on the same network, `ssh <user>@<hostname>.local` reaches it.
 The operator sends the holder the auth key of section 1 and their SSH public key. In an SSH session on the Pi, run:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/alxb1t/agent-iac/v0.5.4/contrib/bootstrap-pi.sh | sudo sh -s -- "<operator ssh public key>"
+curl -fsSL https://raw.githubusercontent.com/alxb1t/agent-iac/v0.5.5/contrib/bootstrap-pi.sh | sudo sh -s -- "<operator ssh public key>"
 ```
 
 The Pi needs a network with a working DNS and IPv4 to the internet. When an apt step fails, the script tries it once

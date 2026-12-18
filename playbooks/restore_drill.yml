@@ -42,8 +42,9 @@
     box_zip: "{{ box_config }}/{{ box.name }}/drill.zip"
     box_in_container: /tmp/agent-iac-restore.zip
     # Exits naming the first check that fails; an unused box has zero sessions and passes.
+    # The KB's bundle is proven by cloning it: 0010-kb-history design D4.
     box_drill_check: |
-      import os, sqlite3, sys
+      import os, sqlite3, subprocess, sys, tempfile
       home = sys.argv[1]
       def fail(check):
           sys.exit(f"drill failed: {check}")
@@ -57,6 +58,16 @@
           print("sessions:", db.execute("SELECT count(*) FROM sessions").fetchone()[0])
       except sqlite3.Error as e:
           fail(f"{check}: {e}")
+      if os.path.isfile(f"{home}/kb.bundle"):
+          with tempfile.TemporaryDirectory() as clone:
+              try:
+                  subprocess.run(["git", "clone", "-q", "--bare", f"{home}/kb.bundle", clone], check=True)
+                  count = subprocess.check_output(["git", "-C", clone, "rev-list", "--count", "--all"], text=True)
+              except subprocess.CalledProcessError:
+                  fail("the KB bundle")
+          print(f"kb: {count.strip()} commits")
+      else:
+          print("kb: no history in this archive")
   tasks:
     - name: Drill in a scratch volume
       become: true
