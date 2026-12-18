@@ -7,7 +7,7 @@ The pull, the merge, the stop, then the words and the version.
 - [x] 1 — the pull once a turn, before a write too, and the lookup tried again · moderate
 - [x] 2 — the turn's end: what is ahead is merged and pushed, both versions kept · hard
 - [x] 3 — the stop's drain time · moderate
-- [ ] 4 — the words, the documents, the upgrade note and the version 0.5.4 · moderate
+- [x] 4 — the words, the documents, the upgrade note and the version 0.5.4 · moderate
 
 ## 1 — the pull once a turn, before a write too, and the lookup tried again
 
@@ -52,18 +52,18 @@ The pull, the merge, the stop, then the words and the version.
 
 ## 4 — the words, the documents, the upgrade note and the version 0.5.4
 
-- [ ] 4.1 Per [D10](design.md#d10), replace the KB paragraph of `blueprints/base/SOUL.md` and
+- [x] 4.1 Per [D10](design.md#d10), replace the KB paragraph of `blueprints/base/SOUL.md` and
   `examples/box/blueprint/SOUL.md`, and extend `SOUL_WORDS` in `tests/test_blueprint.py`.
   Verify: `uv run pytest -q tests/test_blueprint.py` exits `0`, and `grep -q 'note down' examples/box/blueprint/SOUL.md` exits `0`.
-- [ ] 4.2 Per [D11](design.md#d11) and brief 14, rewrite `docs/kb.md`'s opening and edit-conflict sentence; step 1 adds the
+- [x] 4.2 Per [D11](design.md#d11) and brief 14, rewrite `docs/kb.md`'s opening and edit-conflict sentence; step 1 adds the
   KB repo's `.gitignore` holding `.obsidian/`; the client sets **Auto commit-and-sync interval** to 5 minutes.
   Verify: `grep -q 'Auto commit-and-sync interval' docs/kb.md` exits `0`, and `grep -q '[.]obsidian/' docs/kb.md` exits `0`.
-- [ ] 4.3 Per [D11](design.md#d11), say in `README.md` what a stop does with an answer and Hermes's shutting-down
+- [x] 4.3 Per [D11](design.md#d11), say in `README.md` what a stop does with an answer and Hermes's shutting-down
   notice, and in `docs/architecture.md`'s KB bullet when `kb-shell` pulls and merges.
   Verify: `grep -q 'up to 30 s' README.md` exits `0`, and `grep -q 'kb-shell' docs/architecture.md` exits `0`.
-- [ ] 4.4 Per [D11](design.md#d11), write the `### Upgrade` paragraph under `## [Unreleased]` of `CHANGELOG.md`, and
+- [x] 4.4 Per [D11](design.md#d11), write the `### Upgrade` paragraph under `## [Unreleased]` of `CHANGELOG.md`, and
   in `AGENTS.md` under *How a change is cut here* the rule of brief 13, naming the `### Upgrade` paragraph.
   Verify: `grep -q '^### Upgrade' CHANGELOG.md` exits `0`, and `grep -q '### Upgrade' AGENTS.md` exits `0`.
-- [ ] 4.5 Set `0.5.4` in `galaxy.yml`, `v0.5.4` in `examples/box/requirements.yml` and in `docs/host.md`'s bootstrap
+- [x] 4.5 Set `0.5.4` in `galaxy.yml`, `v0.5.4` in `examples/box/requirements.yml` and in `docs/host.md`'s bootstrap
   URL.
   Verify: `grep -q 'agent-iac/v0.5.4/contrib/bootstrap-pi.sh' docs/host.md` exits `0`, and `grep -q '^version: 0.5.4$' galaxy.yml` exits `0`, and `grep -q 'version: v0.5.4' examples/box/requirements.yml` exits `0`.

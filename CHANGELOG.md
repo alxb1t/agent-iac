@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - At a turn's end `kb-shell` fetches, merges and pushes what the KB is ahead of its remote, under `git-hook`'s lock and within 20 s, so a KB the client pushed past ends level, and a note the shell commits itself is pushed.
 - A note changed on both sides is kept twice: the remote's keeps the name, the box's goes to `note.box-<UTC time>.md`. A merge that cannot be finished is aborted and logged at each turn, and the agent is told once a session.
 - A stop gives an answer in progress up to 30 s before it is cut: the manifest sets `HERMES_RESTART_DRAIN_TIMEOUT`, and a test holds it at least 30 s under the 60 s of grace.
+- Both `SOUL.md` files name the asking words, e.g. *note down* and *remember*, and keep such a thing out of the memory tool, where *please note down* had gone. The documents say how the KB syncs and what a stop does with an answer.
+- The collection is `0.5.4`; the example pins `v0.5.4`, and `docs/host.md` fetches the bootstrap of `v0.5.4`.
+
+### Upgrade
+
+A deployment with its own `SOUL.md` copies the base file's KB paragraph, changed in `0.5.3` and in `0.5.4`. One with its own `config.yaml` keeps `git-hook`, `kb-shell` and the folder `/opt/hermes/optional-skills/research/llm-wiki`, as since `0.5.3`.
 
 ## [0.5.3] - 2026-12-17
 

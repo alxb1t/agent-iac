@@ -169,7 +169,9 @@ This section decides what lives in which repo, and how knowledge reaches the cli
   GitHub's host keys, pinned in the base blueprint.
 - The `git-hook` plugin, vendored at a pinned commit into `blueprints/base/`, commits and pushes every write under
   the box's name.
-- Obsidian's Git plugin pulls on the client's Mac.
+- The `kb-shell` plugin beside it hands `git-hook` the notes the shell writes and has it pull once a turn, before a
+  write too. At a turn's end it fetches, merges and pushes what the KB is still ahead of its remote.
+- Obsidian's Git plugin pulls and pushes on the client's Mac.
 - Hermes Desktop reaches the agent's dashboard on port 9119 of the box's tailnet address, behind its login.
 - The operator's and the client's steps: [knowledge base](kb.md).
 
