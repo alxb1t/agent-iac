@@ -2,6 +2,7 @@
 
 import ast
 import logging
+import re
 import subprocess
 import sys
 import types
@@ -91,13 +92,24 @@ def pushed(kb):
     return set(git("ls-tree", "-r", "--name-only", "main", cwd=kb.remote).split())
 
 
+def client_pushes(kb, message, change):
+    """Run `change` in the client's clone, pulled first, then commit what it left and push."""
+    git("pull", "--ff-only", cwd=kb.client)
+    change()
+    git("add", "-A", cwd=kb.client)
+    git("commit", "-m", message, cwd=kb.client)
+    git("push", cwd=kb.client)
+
+
 def client_writes(kb, name, text):
     """Commit `name` in the client's clone and push it."""
-    git("pull", "--ff-only", cwd=kb.client)
-    (kb.client / name).write_text(text)
-    git("add", name, cwd=kb.client)
-    git("commit", "-m", f"client {name}", cwd=kb.client)
-    git("push", cwd=kb.client)
+
+    def change():
+        path = kb.client / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    client_pushes(kb, f"client {name}", change)
 
 
 def writes(kb, rel):
@@ -312,3 +324,287 @@ def test_a_turn_after_an_interrupted_one_pulls(kb, sync, shell):
     seen, marked = looks_twice(kb, sync, shell, interrupted=True)
     assert seen == [False, True]
     assert [session for session, _repo in marked] == [SESSION]
+
+
+STUCK = {
+    "context": "kb-shell: the knowledge base's notes are not reaching the remote: a merge with it cannot be finished. "
+    "Tell the person."
+}
+
+
+def ahead_behind(kb):
+    """Return how far the box's branch is ahead of and behind the remote, e.g. level → [0, 0]."""
+    git("fetch", cwd=kb.clone)
+    return [int(count) for count in git("rev-list", "--left-right", "--count", "HEAD...@{u}", cwd=kb.clone).split()]
+
+
+def level(kb):
+    """Return whether the box's clone is clean and level with the remote."""
+    return git("status", "--porcelain", cwd=kb.clone) == "" and ahead_behind(kb) == [0, 0]
+
+
+def left_ahead(kb):
+    """Return whether the box's clone is clean, in no merge, and a commit ahead of and behind the remote."""
+    in_merge = (kb.clone / ".git" / "MERGE_HEAD").exists()
+    return not in_merge and git("status", "--porcelain", cwd=kb.clone) == "" and ahead_behind(kb) == [1, 1]
+
+
+def notes(kb):
+    """Return the remote's `note*` files, a copy's time as `<time>`, e.g. {"note.box-<time>.md": "box\\n"}."""
+    return {
+        re.sub(r"\.box-\d{8}T\d{6}Z\.", ".box-<time>.", name): git("show", f"main:{name}", cwd=kb.remote)
+        for name in pushed(kb)
+        if name.startswith("note")
+    }
+
+
+def said(caplog):
+    return [record.getMessage() for record in caplog.records if record.name == "plugins.kb_shell"]
+
+
+def shared(kb, name, text="one\n"):
+    """Put `name` in the remote and in the box's clone."""
+    client_writes(kb, name, text)
+    git("pull", "--ff-only", cwd=kb.clone)
+
+
+def commits(kb, rel, text="a note\n"):
+    """Return a write of the box's note at `rel` that the shell also commits."""
+
+    def write():
+        (kb.clone / rel).write_text(text)
+        git("add", rel, cwd=kb.clone)
+        git("commit", "-m", f"shell {rel}", cwd=kb.clone)
+
+    return write
+
+
+def both_write(kb, sync, shell, name):
+    """Run a turn in which the client pushes `name` after the turn's pull and the box writes it too."""
+
+    def write():
+        client_writes(kb, name, "client\n")
+        (kb.clone / name).write_text("box\n")
+
+    turn([sync, shell], sync, write)
+
+
+def test_a_remote_that_moved_inside_the_turn_is_merged(kb, sync, shell):
+    def write():
+        client_writes(kb, "client.md", "from the client\n")
+        (kb.clone / "note.md").write_text("a note\n")
+
+    turn([sync, shell], sync, write)
+    assert level(kb)
+    assert {"client.md", "note.md"} <= pushed(kb)
+
+
+def test_a_diverged_box_heals(kb, sync, shell):
+    commits(kb, "note.md")()
+    client_writes(kb, "client.md", "from the client\n")
+    assert ahead_behind(kb) == [1, 1]
+    turn([sync, shell], sync, lambda: None)
+    assert level(kb)
+    assert {"client.md", "note.md"} <= pushed(kb)
+
+
+def test_a_note_the_shell_commits_is_pushed(kb, sync, shell):
+    turn([sync, shell], sync, commits(kb, "note.md"))
+    assert "note.md" in pushed(kb)
+
+
+def test_git_hook_alone_keeps_a_shell_commit_local(kb, sync):
+    turn([sync], sync, commits(kb, "note.md"))
+    assert "note.md" not in pushed(kb)
+
+
+def test_a_renamed_folder_merges_cleanly(kb, sync, shell):
+    shared(kb, "old/first.md")
+
+    def write():
+        client_pushes(kb, "rename", lambda: (kb.client / "old").rename(kb.client / "new"))
+        writes(kb, "old/note.md")()
+
+    turn([sync, shell], sync, write)
+    assert level(kb)
+    assert {"new/first.md", "old/note.md"} <= pushed(kb)
+
+
+def test_a_closed_branch_is_left_alone(kb, sync, shell):
+    commits(kb, "note.md")()
+    client_writes(kb, "client.md", "from the client\n")
+    sync._mark_protected(sync.git_root(str(kb.clone)), "main")
+    turn([sync, shell], sync, lambda: None)
+    assert ahead_behind(kb) == [1, 1]
+    assert "note.md" not in pushed(kb)
+
+
+def test_a_held_lock_is_tried_again(kb, sync, shell, caplog):
+    caplog.set_level(logging.INFO, logger="plugins.kb_shell")
+    repo = sync.git_root(str(kb.clone))
+    with sync._with_repo_lock(repo):
+        turn([sync, shell], sync, commits(kb, "note.md"))
+    assert "note.md" not in pushed(kb)
+    assert said(caplog) == [f"kb-shell: {repo} not synced: git-hook's lock is held; trying again at the next turn"]
+    turn([sync, shell], sync, lambda: None)
+    assert "note.md" in pushed(kb)
+
+
+def test_a_remote_out_of_reach_is_tried_again(kb, sync, shell, caplog):
+    caplog.set_level(logging.INFO, logger="plugins.kb_shell")
+    repo, away = sync.git_root(str(kb.clone)), kb.remote.with_name("away.git")
+    kb.remote.rename(away)
+    turn([sync, shell], sync, commits(kb, "note.md"))
+    away.rename(kb.remote)
+    assert "note.md" not in pushed(kb)
+    assert said(caplog) == [f"kb-shell: {repo} not synced: git fetch failed; trying again at the next turn"]
+    turn([sync, shell], sync, lambda: None)
+    assert "note.md" in pushed(kb)
+
+
+@pytest.mark.parametrize(
+    "budget, slow, why",
+    [
+        (0.0, None, "the time ran out"),
+        (4.0, None, "too little time is left for a merge"),
+        (20.0, "checkout", "the time ran out"),
+    ],
+    ids=["before the first call", "under the merge's floor", "inside the merge"],
+)
+def test_a_spent_budget_is_tried_again(kb, sync, shell, monkeypatch, caplog, budget, slow, why):
+    run, repo = sync._git, sync.git_root(str(kb.clone))
+
+    def timed(args, cwd, timeout, extra_env=None):
+        if slow in args:
+            raise subprocess.TimeoutExpired(args, timeout)
+        return run(args, cwd, timeout, extra_env)
+
+    shared(kb, "note.md")
+    caplog.set_level(logging.INFO, logger="plugins.kb_shell")
+    with monkeypatch.context() as patch:
+        patch.setattr(shell, "SYNC_BUDGET_S", budget)
+        patch.setattr(sync, "_git", timed)
+        both_write(kb, sync, shell, "note.md")
+    assert said(caplog) == [f"kb-shell: {repo} not synced: {why}; trying again at the next turn"]
+    assert left_ahead(kb)
+    assert shell.on_pre_llm_call(session_id="session-two") is None
+    turn([sync, shell], sync, lambda: None)
+    assert level(kb)
+    assert notes(kb) == {"note.md": "client\n", "note.box-<time>.md": "box\n"}
+
+
+@pytest.mark.parametrize("switch", ["GIT_HOOK_PUSH", "GIT_HOOK_COMMIT"])
+def test_push_off_pushes_nothing(kb, sync, shell, monkeypatch, switch):
+    monkeypatch.setenv(switch, "0")
+    turn([sync, shell], sync, commits(kb, "note.md"))
+    assert "note.md" not in pushed(kb)
+
+
+def test_the_same_lines_are_kept_twice(kb, sync, shell):
+    shared(kb, "note.md")
+    both_write(kb, sync, shell, "note.md")
+    assert level(kb)
+    assert notes(kb) == {"note.md": "client\n", "note.box-<time>.md": "box\n"}
+    assert git("log", "-1", "--format=%s", "main", cwd=kb.remote) == "merge the remote's notes\n"
+
+
+def test_a_name_added_on_both_sides_is_kept_twice(kb, sync, shell):
+    both_write(kb, sync, shell, "note.md")
+    assert level(kb)
+    assert notes(kb) == {"note.md": "client\n", "note.box-<time>.md": "box\n"}
+
+
+def test_a_note_the_remote_deleted_is_kept_as_the_copy(kb, sync, shell):
+    shared(kb, "note.md")
+
+    def write():
+        client_pushes(kb, "delete", (kb.client / "note.md").unlink)
+        (kb.clone / "note.md").write_text("box\n")
+
+    turn([sync, shell], sync, write)
+    assert level(kb)
+    assert notes(kb) == {"note.box-<time>.md": "box\n"}
+    assert not (kb.clone / "note.md").exists()
+
+
+def test_a_file_in_the_way_aborts_and_tells_each_session_once(kb, sync, shell, caplog):
+    caplog.set_level(logging.INFO, logger="plugins.kb_shell")
+    line = f"kb-shell: {sync.git_root(str(kb.clone))} not merged: git merge failed; its commits stay local"
+    client_writes(kb, "client.md", "from the client\n")
+    (kb.clone / "client.md").write_text("half\n")
+    turn([sync, shell], sync, writes(kb, "note.md"))
+    assert said(caplog) == [line]
+    assert not (kb.clone / ".git" / "MERGE_HEAD").exists()
+    assert (kb.clone / "client.md").read_text() == "half\n"
+    assert ahead_behind(kb) == [1, 1]
+    for session in (SESSION, "session-two"):
+        assert shell.on_pre_llm_call(session_id=session) == STUCK
+        assert shell.on_pre_llm_call(session_id=session) is None
+    turn([sync, shell], sync, lambda: None)
+    assert said(caplog) == [line, line]
+    (kb.clone / "client.md").unlink()
+    turn([sync, shell], sync, lambda: None)
+    assert level(kb)
+    assert shell.on_pre_llm_call(session_id="session-three") is None
+
+
+def test_a_note_the_box_deleted_aborts(kb, sync, shell, caplog):
+    caplog.set_level(logging.INFO, logger="plugins.kb_shell")
+    repo = sync.git_root(str(kb.clone))
+    shared(kb, "note.md")
+
+    def write():
+        client_writes(kb, "note.md", "client\n")
+        (kb.clone / "note.md").unlink()
+
+    turn([sync, shell], sync, write)
+    why = "the conflict in note.md is not one kb-shell resolves"
+    assert said(caplog) == [f"kb-shell: {repo} not merged: {why}; its commits stay local"]
+    assert left_ahead(kb)
+    assert not (kb.clone / "note.md").exists()
+    assert shell.on_pre_llm_call(session_id=SESSION) == STUCK
+
+
+def test_an_ignored_copy_aborts_and_leaves_no_file(kb, sync, shell, caplog):
+    caplog.set_level(logging.INFO, logger="plugins.kb_shell")
+    repo = sync.git_root(str(kb.clone))
+    shared(kb, ".gitignore", "*.box-*\n")
+    shared(kb, "note.md")
+    both_write(kb, sync, shell, "note.md")
+    assert said(caplog) == [f"kb-shell: {repo} not merged: git add failed; its commits stay local"]
+    assert left_ahead(kb)
+    assert list(kb.clone.glob("note.box-*")) == []
+    assert (kb.clone / "note.md").read_text() == "box\n"
+
+
+def test_a_failed_merge_commit_aborts(kb, sync, shell, monkeypatch, caplog):
+    run, repo = sync._git, sync.git_root(str(kb.clone))
+
+    def refuse(args, cwd, timeout, extra_env=None):
+        if "merge the remote's notes" in args:
+            return subprocess.CompletedProcess(args, 1, "", "example")
+        return run(args, cwd, timeout, extra_env)
+
+    shared(kb, "note.md")
+    caplog.set_level(logging.INFO, logger="plugins.kb_shell")
+    monkeypatch.setattr(sync, "_git", refuse)
+    both_write(kb, sync, shell, "note.md")
+    assert said(caplog) == [f"kb-shell: {repo} not merged: git commit failed; its commits stay local"]
+    assert left_ahead(kb)
+    assert list(kb.clone.glob("note.box-*")) == []
+    assert (kb.clone / "note.md").read_text() == "box\n"
+
+
+def test_a_merge_left_in_progress_tells_the_agent(kb, sync, shell, caplog):
+    caplog.set_level(logging.INFO, logger="plugins.kb_shell")
+    repo = sync.git_root(str(kb.clone))
+    shared(kb, "note.md")
+    commits(kb, "note.md", "box\n")()
+    client_writes(kb, "note.md", "client\n")
+    git("fetch", cwd=kb.clone)
+    assert subprocess.run(["git", "merge", "@{u}"], cwd=kb.clone, capture_output=True).returncode == 1
+    turn([sync, shell], sync, lambda: None)
+    assert (kb.clone / ".git" / "MERGE_HEAD").exists()
+    why = "a merge or a rebase is in progress"
+    assert said(caplog) == [f"kb-shell: {repo} not synced: {why}; trying again at the next turn"]
+    assert shell.on_pre_llm_call(session_id=SESSION) == STUCK
