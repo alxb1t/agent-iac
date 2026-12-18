@@ -31,14 +31,22 @@ The box syncs the KB in the agent's turns, with two plugins:
 
 Where the KB sits among the repos: [architecture](architecture.md).
 
-A deployment's own `blueprint/config.yaml` or `SOUL.md` replaces the base file whole. Keep in `config.yaml` `git-hook`
-and `kb-shell` in `plugins.enabled`, or the KB is never pushed, and `/opt/hermes/optional-skills/research/llm-wiki` in
-`skills.external_dirs`. Keep in `SOUL.md` the base paragraph naming `/opt/data/kb`.
+A deployment's own `blueprint/config.yaml` is merged over the base: a mapping key by key, a list or a plain value
+whole. So a base key can be given another value, not taken out. A list replaces the base's: a file that sets
+`plugins.enabled` keeps `git-hook` and `kb-shell` in it, or the KB is never pushed, and one that sets
+`skills.external_dirs` keeps `/opt/hermes/optional-skills/research/llm-wiki`. A deployment's own `SOUL.md` replaces the
+base file whole: keep in it the base paragraph naming `/opt/data/kb`.
 
-A setting the agent or the dashboard saves in `config.yaml` survives `apply` until the blueprint's `config.yaml`
-changes; that replaces the file whole. To undo a saved setting, edit the deployment's `blueprint/config.yaml`. Reload
-an open dashboard page after an `apply` that changed `config.yaml`: a save from the stale page can write the old file
-back, and no later `apply` repairs it. A restore that fails loses the saved settings at the next `apply`.
+The model is named in the `model` block of the deployment's `blueprint/config.yaml`, e.g. `model.default`. A login is
+made in Hermes Desktop or at the terminal, and stays through `apply`. Taking a login's provider out of that block reads
+as a change and puts the base's provider back.
+
+A setting the agent or the dashboard saves in `config.yaml` survives `apply` until the merged blueprint file changes,
+e.g. with a value changed in the deployment's file or in the base's. The sync then replaces the file: of the saved
+settings it keeps the `model` block, unless the blueprint's own `model` block changed. To undo a saved setting, change a
+value in the deployment's `blueprint/config.yaml`; to undo a saved `model` block, change its `model` block. Reload an
+open dashboard page after an `apply` that changed `config.yaml`: a save from the stale page can write the old file back,
+and no later `apply` repairs it. A restore that fails loses the saved settings at the next `apply`.
 
 ## 1 — The operator: the KB repo and its deploy key
 
@@ -69,11 +77,30 @@ A clone GitHub refuses fails `apply` with the repository and git's message; chec
 
 ## 2 — The client: Obsidian
 
+On a Mac, install [Obsidian](https://obsidian.md), then fetch the script and run it with the KB repo's URL, with the
+client's own GitHub access:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/alxb1t/agent-iac/v0.5.6/contrib/setup-obsidian.sh
+sh setup-obsidian.sh git@github.com:example/example-kb.git
+```
+
+It makes the vault, `~/Documents/example-kb-vault` or the folder given as a second argument, clones the KB repo into it,
+and installs release `2.45.0` of the **Git** plugin, set to the clone. Then open the vault folder in Obsidian and trust
+it. The script needs git, e.g. from the Command Line Tools, and installs neither git nor Obsidian. A second run writes
+the plugin's pinned files again, leaves the clone and the client's settings, and says what to set by hand.
+
+The steps by hand, e.g. on another system:
+
 1. Install [Obsidian](https://obsidian.md) and, in its community plugins, **Git**.
 2. Make a folder for the vault, e.g. `example-vault`, and clone the KB repo into it with the client's own GitHub
    access. Open `example-vault` as the vault, not the clone.
-3. In the Git plugin's settings, set **Repository folder within the vault** to the clone's folder, e.g. `example-kb`.
-   Then set **Auto pull interval** to `1` minute and **Auto commit-and-sync interval** to `5` minutes.
+3. In the Git plugin's settings, set **Repository folder within the vault**, as release `2.45.0` of the plugin names it,
+   to the clone's folder, e.g. `example-kb`. Then set **Auto pull interval** to `1` minute and **Auto commit-and-sync
+   interval** to `5` minutes.
+
+An iPhone gets no Obsidian and no git client: the Hermes app's Artifacts show the KB as the box holds it, so an edit
+from Obsidian shows there after the box's next pull.
 
 The vault is around the clone because the box can write the KB repo. Obsidian keeps its settings and each plugin's
 code in the vault's `.obsidian/`, and runs that code on the client's machine, so `.obsidian/` stays outside the

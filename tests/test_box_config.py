@@ -4,6 +4,7 @@ import pytest
 import yaml
 
 from box_config import kept_config, merged_config
+from conftest import ROOT
 
 BASE = """---
 model:
@@ -50,7 +51,18 @@ def test_a_config_that_is_no_mapping_is_refused_naming_it(own):
         merged_config(BASE, own, WHERE)
 
 
-STAGED = b"model:\n  provider: openrouter\n  default: example/model\nplugins:\n  enabled:\n  - git-hook\n"
+# 0011-model-and-client design D8.
+def test_the_examples_config_names_a_model_and_keeps_the_bases_rest():
+    base = (ROOT / "blueprints" / "base" / "config.yaml").read_text()
+    path = ROOT / "examples" / "box" / "blueprint" / "config.yaml"
+    own = path.read_text()
+    assert yaml.safe_load(own) == {"model": {"default": "anthropic/claude-haiku-5.5"}}
+    expected = yaml.safe_load(base)
+    expected["model"]["default"] = "anthropic/claude-haiku-5.5"
+    assert yaml.safe_load(merged_config(base, own, str(path))) == expected
+
+
+STAGED =b"model:\n  provider: openrouter\n  default: example/model\nplugins:\n  enabled:\n  - git-hook\n"
 # The blueprint the last sync wrote: the same model block, its keys in another order, and another list.
 COPY = b"model:\n  default: example/model\n  provider: openrouter\nplugins:\n  enabled: []\n"
 LOGIN = "model:\n  provider: example-login\n  default: example/other\n  api_key: null\n  retries: 3\n  stream: true\n"

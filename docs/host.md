@@ -79,7 +79,7 @@ From a machine on the same network, `ssh <user>@<hostname>.local` reaches it.
 The operator sends the holder the auth key of section 1 and their SSH public key. In an SSH session on the Pi, run:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/alxb1t/agent-iac/v0.5.5/contrib/bootstrap-pi.sh | sudo sh -s -- "<operator ssh public key>"
+curl -fsSL https://raw.githubusercontent.com/alxb1t/agent-iac/v0.5.6/contrib/bootstrap-pi.sh | sudo sh -s -- "<operator ssh public key>"
 ```
 
 The Pi needs a network with a working DNS and IPv4 to the internet. When an apt step fails, the script tries it once
@@ -106,9 +106,10 @@ That tailnet name is the `target` in `box.yaml`. The host exists; the holder is 
 2. For the client to run `make restore` without the operator, add the client's SSH public key to root's keys:
    `ssh root@<target> 'cat >> /root/.ssh/authorized_keys' < client.pub`. A Pi re-flashed later takes the client's
    key in place of the operator's in the bootstrap of section 4.
-3. Run `make apply`.
-4. A model provider that logs in at a terminal, not by an API key in the secrets, logs in on the box as the box
-   user:
+3. Name the model in the `model` block of the deployment's `blueprint/config.yaml`, which is merged over the base, then
+   run `make apply`.
+4. For a model provider that takes a login, not an API key in the secrets, make the login in Hermes Desktop, or at the
+   terminal on the box as the box user:
 
    ```sh
    ssh root@<target>
@@ -117,11 +118,15 @@ That tailnet name is the `target` in `box.yaml`. The host exists; the holder is 
    podman exec -it <name> hermes auth add <provider>
    ```
 
+   The login stays through `apply`: the saved `model` block is kept unless the blueprint's own `model` block changed.
+   Taking a login's provider out of that block reads as a change and puts the base's provider back.
+
 ## 7 — Migrating a hand-installed Hermes
 
 When the box replaces a Hermes installed by hand, its state moves in after section 6, through `restore`. Provider
-logins come with it; the old `.env` does not. The blueprint's `config.yaml` and `SOUL.md` take the place of the old
-install's, so a setting to keep goes into the deployment's `blueprint/` first.
+logins come with it; the old `.env` does not. The blueprint's `config.yaml`, the deployment's merged over the base, and
+`SOUL.md` take the place of the old install's, `model` block included, so a setting to keep, the model too, goes into the
+deployment's `blueprint/` first.
 
 1. Move every value of the old install's `.env` into `secrets.sops.yaml`: `sops secrets.sops.yaml`. The box removes
    the imported `.env`, so a value left out is lost.

@@ -7,7 +7,7 @@ The merge first, then the saved `model` block, then the client's script, then th
 - [x] 1 — the deployment's config merged over the base · moderate
 - [x] 2 — a saved model block kept through a blueprint change · hard
 - [x] 3 — the client's script and its pinned plugin · hard
-- [ ] 4 — the example, the documents, the upgrade note and the version 0.5.6 · moderate
+- [x] 4 — the example, the documents, the upgrade note and the version 0.5.6 · moderate
 
 ## 1 — the deployment's config merged over the base
 
@@ -52,25 +52,25 @@ The merge first, then the saved `model` block, then the client's script, then th
 
 ## 4 — the example, the documents, the upgrade note and the version 0.5.6
 
-- [ ] 4.1 Add `examples/box/blueprint/config.yaml` per [D8](design.md#d8), and its test to
+- [x] 4.1 Add `examples/box/blueprint/config.yaml` per [D8](design.md#d8), and its test to
   `tests/test_box_config.py`.
   Verify: `uv run pytest -q tests/test_box_config.py::test_the_examples_config_names_a_model_and_keeps_the_bases_rest` exits `0`.
-- [ ] 4.2 Set `version: v1.0.7` in `examples/box/box.yaml`.
+- [x] 4.2 Set `version: v1.0.7` in `examples/box/box.yaml`.
   Verify: `grep -q '^version: v1.0.7$' examples/box/box.yaml` exits `0`.
-- [ ] 4.3 In `docs/kb.md`, rewrite the paragraphs before section 1 on a deployment's own files and saved settings,
+- [x] 4.3 In `docs/kb.md`, rewrite the paragraphs before section 1 on a deployment's own files and saved settings,
   per [D8](design.md#d8).
   Verify: `grep -q 'merged over' docs/kb.md` exits `0`.
-- [ ] 4.4 In section 2 of `docs/kb.md`, give the script, then the steps by hand and the iPhone's way, per
+- [x] 4.4 In section 2 of `docs/kb.md`, give the script, then the steps by hand and the iPhone's way, per
   [D8](design.md#d8).
   Verify: `grep -q 'agent-iac/v0.5.6/contrib/setup-obsidian.sh' docs/kb.md` exits `0`, and `grep -q 'Artifacts' docs/kb.md` exits `0`.
-- [ ] 4.5 In `docs/architecture.md`, rewrite *box.yaml*, the restore bullet and *Library, not template*, per
+- [x] 4.5 In `docs/architecture.md`, rewrite *box.yaml*, the restore bullet and *Library, not template*, per
   [D8](design.md#d8).
   Verify: `grep -q 'merged over' docs/architecture.md` exits `0`.
-- [ ] 4.6 In sections 6 and 7 of `docs/host.md` and step 4 of `README.md`, say what [D8](design.md#d8) says of the
+- [x] 4.6 In sections 6 and 7 of `docs/host.md` and step 4 of `README.md`, say what [D8](design.md#d8) says of the
   merge and the login.
   Verify: `grep -q 'Hermes Desktop' docs/host.md` exits `0`, and `grep -q 'merged over' README.md` exits `0`.
-- [ ] 4.7 Set `0.5.6` in `galaxy.yml`, `v0.5.6` in `examples/box/requirements.yml` and the bootstrap URL of
+- [x] 4.7 Set `0.5.6` in `galaxy.yml`, `v0.5.6` in `examples/box/requirements.yml` and the bootstrap URL of
   `docs/host.md`; add the version test of [D9](design.md#d9) to `tests/test_obsidian_setup.py`.
   Verify: `uv run pytest -q tests/test_obsidian_setup.py::test_the_kb_document_fetches_the_script_of_the_collections_version` exits `0`, and `grep -q '^version: 0.5.6$' galaxy.yml` exits `0`, and `grep -q 'version: v0.5.6' examples/box/requirements.yml` exits `0`, and `grep -q 'agent-iac/v0.5.6/contrib/bootstrap-pi.sh' docs/host.md` exits `0`.
-- [ ] 4.8 Write the `### Upgrade` paragraph of [D9](design.md#d9) under `## [Unreleased]` in `CHANGELOG.md`.
+- [x] 4.8 Write the `### Upgrade` paragraph of [D9](design.md#d9) under `## [Unreleased]` in `CHANGELOG.md`.
   Verify: `grep -q 'cut down' CHANGELOG.md` exits `0`.

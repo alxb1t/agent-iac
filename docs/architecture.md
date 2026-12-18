@@ -62,7 +62,8 @@ A **runtime** is declared by a manifest of eight fields:
 `image · state · env · blueprint_mount · environment · ports · backup · restore`. The image tag comes from
 `box.yaml`'s `version`. `environment` holds fixed variables that are not secret; `ports` are published on the host's
 tailnet address only. `backup` and `restore` are the runtime's own command lines, each holding `{archive}` once.
-agent-iac never parses the agent's own config. The agent never knows agent-iac exists.
+Of the agent's own config, agent-iac reads `config.yaml`, to merge it and to keep its saved `model` block: see
+[*Library, not template*](#the-repos-and-the-knowledge-base). The agent never knows agent-iac exists.
 
 ```yaml
 # runtimes/hermes.yaml
@@ -99,6 +100,10 @@ A deployment is one `box.yaml`: `name · target · runtime · version · backup`
 it is runtime-specific. A model choice, an allowlist of users or a cron line is the agent's setting and lives in the
 **blueprint**. `tier` and `egress` arrive with the fence.
 
+The model is named in the `model` block of the deployment's `blueprint/config.yaml`, which is merged over the base's. A
+login is made in Hermes Desktop or at the terminal, and stays through `apply`. Taking a login's provider out of that
+block reads as a change and puts the base's provider back.
+
 ```yaml
 # box.yaml
 name: example
@@ -130,8 +135,11 @@ This section decides how a secret reaches the box, and how a backup is proven.
   the box's token cannot lift it, so a compromised box cannot erase the newest nights.
 - A restore is one step, from the operator's or the client's machine: fetch, decrypt there, stop, import with the
   manifest's `restore`, start. The box's `.config.yaml.blueprint` is removed before the import and the blueprint sync
-  runs after it, so the blueprint's `config.yaml` and `SOUL.md` land. After a failed restore the next `apply` writes
-  the blueprint's `config.yaml`, so the settings saved in it are lost. By hand, it is `age -d` and `hermes import`: the example's
+  runs after it, so the blueprint's `config.yaml`, the deployment's merged over the base, and `SOUL.md` land. Before
+  that sync the restore chooses what it writes, as `apply` does, so the archive's saved `model` block stays where the
+  archive holds its own `.config.yaml.blueprint` and the blueprint's `model` block equals that copy's. After a failed
+  restore the next `apply` writes the blueprint's `config.yaml`, so the settings saved in it are lost. By hand, it is
+  `age -d` and `hermes import`: the example's
   [RESTORE.md](../examples/box/RESTORE.md). A local archive, `.zip` or `.zip.age`, takes the same path with
   `make migrate ZIP=<path>`. A `.zip`'s `.env` is removed after the import, so the secrets come from sops: that is how
   a hand-installed Hermes moves into a box, per section 7 of the [host checklist](host.md). A `.zip.age` is a box's
@@ -162,10 +170,17 @@ This section decides what lives in which repo, and how knowledge reaches the cli
   targets, and `requirements.yml` pinning the collection to a git tag.
 - One private repo per client.
 - The collection ships `blueprints/base/`. The role copies the base first, then the deployment's `blueprint/`
-  over it, whole file, no merge.
+  over it, a file whole, except `config.yaml`.
+- The deployment's `config.yaml` is merged over the base's on the machine running `make`: a mapping key by key, a list
+  or a plain value whole. So a base key can be given another value, not taken out.
+- The model is named in the `model` block of the deployment's `blueprint/config.yaml`.
 - The sync compares the blueprint's `config.yaml` with `.config.yaml.blueprint`, the copy it wrote last, kept in the
   volume; every other file is compared with the live file. A setting the agent saves in `config.yaml` stays until
   the blueprint's file changes.
+- The file that replaces it keeps the saved `model` block, unless the blueprint's own `model` block changed. The machine
+  running `make` reads the volume and chooses; the box copies.
+- A login is made in Hermes Desktop or at the terminal, and stays through `apply`. Taking a login's provider out of the
+  blueprint's `model` block reads as a change and puts the base's provider back.
 
 **Knowledge base through git.**
 - `kb` in `box.yaml` names a private GitHub repo. `apply` clones it once into `/opt/data/kb`.

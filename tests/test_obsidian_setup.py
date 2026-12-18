@@ -36,6 +36,24 @@ done
 printf 'stand-in %s\\n' "${1##*/}" >"$out\""""
 
 
+def script_tag_faults(kb_text, galaxy_text):
+    """Return how the script's tag in the KB doc parts from the collection, e.g. v0.5.5 against 0.5.6 → ["tag v0.5.5, version 0.5.6"]."""
+    url = re.search(r"agent-iac/(v[^/\s]+)/contrib/setup-obsidian\.sh", kb_text)
+    version = re.search(r"^version: (\S+)$", galaxy_text, re.M)
+    if not url or not version:
+        return ["url" if not url else "version"]
+    return [] if url[1] == f"v{version[1]}" else [f"tag {url[1]}, version {version[1]}"]
+
+
+# 0011-model-and-client design D9.
+def test_the_kb_document_fetches_the_script_of_the_collections_version():
+    assert script_tag_faults((ROOT / "docs" / "kb.md").read_text(), (ROOT / "galaxy.yml").read_text()) == []
+    stale = "curl -fsSLO https://raw.githubusercontent.com/alxb1t/agent-iac/v0.5.5/contrib/setup-obsidian.sh\n"
+    assert script_tag_faults(stale, "version: 0.5.6\n") == ["tag v0.5.5, version 0.5.6"]
+    assert script_tag_faults("no curl line\n", "version: 0.5.6\n") == ["url"]
+    assert script_tag_faults(stale, "no version\n") == ["version"]
+
+
 def stub(bin_dir, name, body):
     path = bin_dir / name
     path.write_text(f"#!/bin/sh\n{body}\n")

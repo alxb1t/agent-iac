@@ -26,8 +26,12 @@ deployment is a small private repo that pins it. How it is built: [architecture]
 4. **`box.yaml` and the blueprint.** Set `name`, `target` (the Pi's tailnet name), `version` (the image tag),
    `backup` (the R2 bucket, `r2:<account id>/<bucket>`, with `.<jurisdiction>` after the account id for a bucket in
    a jurisdiction) and, optionally, `kb` (the knowledge base's GitHub SSH URL).
-   Put the agent's own files in `blueprint/`; they replace the base ones. A setting the agent saves in `config.yaml` survives `apply` until the blueprint's
-   `config.yaml` changes. The knowledge base and Hermes Desktop: [knowledge base](docs/kb.md).
+   Put the agent's own files in `blueprint/`: `config.yaml` is merged over the base's, and any other file replaces the
+   base one. Name the model in its `model` block. A login is made in Hermes Desktop or at the terminal, and stays
+   through `apply`; taking a login's provider out of that block reads as a change and puts the base's provider back.
+   A setting the agent saves in `config.yaml` survives `apply` until the merged blueprint file changes, and a saved
+   `model` block survives that too, unless the blueprint's own `model` block changed. The knowledge base and Hermes
+   Desktop: [knowledge base](docs/kb.md).
 5. **Apply.** Run `make apply`.
 
 After that: `make status`, `make backup`, `make restore-drill`, and `make restore` to bring the box back: the

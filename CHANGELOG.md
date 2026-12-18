@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A deployment's `blueprint/config.yaml` is merged over the base instead of replacing it: a mapping key by key, a list or a plain value whole. So a file that names a model keeps the base's plugins and skills; one that is no mapping fails `apply`.
 - A model and a login saved on the box stay through a blueprint change: when `apply` or `restore` replaces `config.yaml`, the new file keeps the live `model` block, unless the blueprint's own `model` block changed. The machine running `make` reads the volume and chooses; `.config.yaml.blueprint` stays the blueprint's file.
+- The example names a model in its new `blueprint/config.yaml` and pins Hermes `v1.0.7`; the documents say how the merge, a login and the client's script work. The collection is `0.5.6`, which the example, the bootstrap URL and the script's URL name.
+
+### Upgrade
+
+A deployment's `config.yaml` is now merged over the base, so it may be cut down to what it sets. One that names a login's provider in `model` keeps that block. The first `apply` resets saved settings other than `model` once; where the merge adds to the deployment's `model` block, e.g. the base's `provider`, it also replaces a saved `model` block. Run `make apply` before the next `make restore`: a restore runs the sync the last `apply` installed, and the old one does not keep a saved `model` block.
 
 ## [0.5.5] - 2026-12-18
 
