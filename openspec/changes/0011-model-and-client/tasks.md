@@ -6,7 +6,7 @@ The merge first, then the saved `model` block, then the client's script, then th
 
 - [x] 1 — the deployment's config merged over the base · moderate
 - [x] 2 — a saved model block kept through a blueprint change · hard
-- [ ] 3 — the client's script and its pinned plugin · hard
+- [x] 3 — the client's script and its pinned plugin · hard
 - [ ] 4 — the example, the documents, the upgrade note and the version 0.5.6 · moderate
 
 ## 1 — the deployment's config merged over the base
@@ -40,13 +40,13 @@ The merge first, then the saved `model` block, then the client's script, then th
 
 ## 3 — the client's script and its pinned plugin
 
-- [ ] 3.1 Write `contrib/setup-obsidian.sh` per [D6](design.md#d6), with `test_the_script_lays_out_the_vault` and
+- [x] 3.1 Write `contrib/setup-obsidian.sh` per [D6](design.md#d6), with `test_the_script_lays_out_the_vault` and
   `test_the_script_pins_the_release_and_its_hashes` in the new `tests/test_obsidian_setup.py`, per [D7](design.md#d7).
   Verify: `sh -n contrib/setup-obsidian.sh` exits `0`, and `uv run pytest -q tests/test_obsidian_setup.py::test_the_script_lays_out_the_vault` exits `0`.
-- [ ] 3.2 In `tests/test_obsidian_setup.py`, add the hash, usage and home-`Applications` tests of
+- [x] 3.2 In `tests/test_obsidian_setup.py`, add the hash, usage and home-`Applications` tests of
   [Tests](design.md#tests), and a case of `test_a_stop_changes_nothing` for each stop of [D6](design.md#d6).
   Verify: `uv run pytest -q tests/test_obsidian_setup.py::test_a_stop_changes_nothing tests/test_obsidian_setup.py::test_a_file_with_another_hash_installs_nothing tests/test_obsidian_setup.py::test_a_wrong_argument_prints_usage tests/test_obsidian_setup.py::test_an_app_in_the_home_applications_folder_counts` exits `0`.
-- [ ] 3.3 In `tests/test_obsidian_setup.py`, add `test_a_second_run_leaves_the_clients_settings`: a changed clone,
+- [x] 3.3 In `tests/test_obsidian_setup.py`, add `test_a_second_run_leaves_the_clients_settings`: a changed clone,
   `data.json` and `community-plugins.json` stay, and the output names what to set by hand.
   Verify: `uv run pytest -q tests/test_obsidian_setup.py::test_a_second_run_leaves_the_clients_settings` exits `0`.
 
