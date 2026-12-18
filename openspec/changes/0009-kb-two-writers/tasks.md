@@ -8,6 +8,7 @@ The pull, the merge, the stop, then the words and the version.
 - [x] 2 — the turn's end: what is ahead is merged and pushed, both versions kept · hard
 - [x] 3 — the stop's drain time · moderate
 - [x] 4 — the words, the documents, the upgrade note and the version 0.5.4 · moderate
+- [ ] 5 — the client's vault holds the clone, so its settings lie outside the repository · moderate
 
 ## 1 — the pull once a turn, before a write too, and the lookup tried again
 
@@ -67,3 +68,13 @@ The pull, the merge, the stop, then the words and the version.
 - [x] 4.5 Set `0.5.4` in `galaxy.yml`, `v0.5.4` in `examples/box/requirements.yml` and in `docs/host.md`'s bootstrap
   URL.
   Verify: `grep -q 'agent-iac/v0.5.4/contrib/bootstrap-pi.sh' docs/host.md` exits `0`, and `grep -q '^version: 0.5.4$' galaxy.yml` exits `0`, and `grep -q 'version: v0.5.4' examples/box/requirements.yml` exits `0`.
+
+## 5 — the client's vault holds the clone, so its settings lie outside the repository
+
+- [ ] 5.1 Per [D12](design.md#d12), in `docs/kb.md` take out of section 1's step 1 the `.gitignore` sentence task 4.2
+  added; in section 2 the client clones into a vault folder, opens that folder as the vault, and sets
+  **Repository folder within the vault**; a paragraph after the steps says why.
+  Verify: `grep -q 'Repository folder' docs/kb.md` exits `0`, and `grep -q '[.]obsidian/' docs/kb.md` exits `0`, and `grep -q 'gitignore' docs/kb.md` exits `1`.
+- [ ] 5.2 Per [D12](design.md#d12) and [D11](design.md#d11), add to the `### Upgrade` paragraph of `CHANGELOG.md` the
+  move for a client whose vault is the clone itself.
+  Verify: `grep -q 'Repository folder' CHANGELOG.md` exits `0`.

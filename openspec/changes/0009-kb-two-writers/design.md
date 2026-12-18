@@ -35,10 +35,11 @@ Non-goals are in [the proposal](proposal.md#not-in-this-change).
 | [D5](#d5) | at a turn's end what is ahead is fetched, merged and pushed, under `git-hook`'s lock | brief 3, 6, 7 | a rebase; a forced push |
 | [D6](#d6) | a note changed on both sides is kept twice | brief 4: nothing is lost and the sync goes on | the remote alone; stopping |
 | [D7](#d7) | a merge that cannot be finished is aborted | brief 5: `git-hook` never finds a merge in progress | leaving the conflict in the tree |
-| [D8](#d8) | the agent is told once a session that the notes are stuck | brief 5 | a log line alone |
+| [D8](#d8) | the agent is told once a session that the notes are stuck, and again when they stick anew after they healed | brief 5 | a log line alone |
 | [D9](#d9) | the manifest sets `HERMES_RESTART_DRAIN_TIMEOUT` to 30 | brief 10, seen on the image | a config key; 45 s |
 | [D10](#d10) | both `SOUL.md` files carry the paragraph below | brief 12 | the memory tool |
 | [D11](#d11) | the documents, the upgrade note and version `0.5.4` | brief 11, 13, 14, 15 | none |
+| [D12](#d12) | the client's vault is a folder that holds the clone, so `.obsidian/` lies outside the repository | card S1 of converge round 1, which takes back the `.gitignore` of brief 14 | a `.gitignore` holding `.obsidian/`; a push ruleset on `.obsidian/**` |
 
 ### D1
 
@@ -181,7 +182,7 @@ says how the KB is ordered. The commit and the push happen by themselves.
 
 | file | what it says |
 |---|---|
-| `docs/kb.md` | when the box pulls and pushes; the KB repo's `.gitignore`; the client's intervals; [D6](#d6) and [D7](#d7) |
+| `docs/kb.md` | when the box pulls and pushes; the client's vault ([D12](#d12)) and intervals; [D6](#d6) and [D7](#d7) |
 | `README.md` | a stop waits up to 30 s for an answer; a longer one is cut and picked up at the next message; the notice |
 | `docs/architecture.md` | the manifest excerpt's drain line; the KB bullet's pull and merge |
 | `CHANGELOG.md` | an `### Upgrade` paragraph under `## [Unreleased]` |
@@ -190,7 +191,30 @@ says how the KB is ordered. The commit and the push happen by themselves.
 
 The `### Upgrade` paragraph says: a deployment with its own `SOUL.md` copies the base file's KB paragraph, changed in
 `0.5.3` and in `0.5.4`; one with its own `config.yaml` keeps `git-hook`, `kb-shell` and the skill's folder, as since
-`0.5.3`. `pyproject.toml` and `uv.lock` are the release's.
+`0.5.3`. A client whose vault is the clone itself moves it ([D12](#d12)). `pyproject.toml` and `uv.lock` are the
+release's.
+
+### D12
+
+The client's vault is a folder that holds the clone, never the clone itself. `.obsidian/`, which holds Obsidian's
+settings and each plugin's code, then lies outside the repository, and no commit of the box can change it.
+
+This takes back the `.gitignore` of brief 14. Git overwrites an ignored file at a pull without a word, so with
+`.obsidian/` ignored a `main.js` the box commits there with `git add -f` replaces the client's copy, and Obsidian
+runs it on the client's machine. A push ruleset on `.obsidian/**` is rejected: a private repo's rulesets need a paid
+GitHub plan.
+
+| where in `docs/kb.md` | what it says |
+|---|---|
+| section 1, step 1 | the `.gitignore` sentence and its claim are gone |
+| section 2, step 2 | make a folder for the vault, e.g. `example-vault`; clone the KB repo into it with the client's own GitHub access; open `example-vault` as the vault, not the clone |
+| section 2, step 3 | in the Git plugin's settings, set **Repository folder within the vault** to the clone's folder, then the two intervals |
+| after the steps | why: the box can write the repository, so the vault's `.obsidian/` stays outside it; a clone opened as a vault puts it inside |
+
+The `### Upgrade` paragraph of `CHANGELOG.md` gains the move for a client whose vault is the clone: close Obsidian,
+make the vault's folder, move the clone into it and `.obsidian/` out of the clone beside it, open the folder as the
+vault, and set **Repository folder within the vault**. Where `.obsidian/` was committed to the KB repo, the next
+commit-and-sync takes it out.
 
 ## Tests
 
@@ -220,6 +244,9 @@ None.
   read. The client's lines are then replaced with no copy, and stay only in git's history (brief 2).
 - A note the box deleted and the client changed stops the sync until a person merges ([D6](#d6), brief 5).
 - What a model does with the words of [D10](#d10) is seen only on a real box, after the release (brief 12).
+- A client who opens the clone itself as a vault, against `docs/kb.md`, has `.obsidian/` inside the repository, and
+  nothing on the box or on GitHub stops a commit there ([D12](#d12)). The Git plugin's setting is named from its
+  source, not tried in Obsidian.
 - The first `apply` on `0.5.4` restarts the box; `config.yaml` does not change, so saved settings stay.
 
 ## Verdict
