@@ -497,6 +497,169 @@ def test_flush_check_catches_a_clone_before_the_restart(tmp_path):
     assert not flush_before_clone(tmp_path / "box.yml")
 
 
+KB_BUNDLE = "roles/box/tasks/kb_bundle.yml"
+BUNDLE_INCLUDE = "Rebuild the KB from the archive's bundle"
+WITH_KB = {"name": "example", "kb": "git@github.com:example/example-kb.git"}
+
+
+# The import overlays the volume, so an archive with no bundle must not meet the volume's old one.
+# Why: 0010-kb-history design D2.
+def test_restore_drops_the_volumes_kb_bundle_before_the_import():
+    rm = task("playbooks/restore.yml", "Remove the volume's KB bundle")
+    assert argv(rm) == ["podman", "unshare", "rm", "-rf", "{{ box_volume.stdout }}/kb.bundle"]
+    assert rm["when"] == "box.kb is defined"
+    steps = names(task("playbooks/restore.yml", RESTORE_BLOCK)["block"])
+    assert steps.index("Read the volume's path") < steps.index(rm["name"]) < steps.index("Import the archive")
+
+
+# A plain .zip is a hand-installed Hermes's, so its kb.bundle, if any, is not the box's KB.
+# Why: 0010-kb-history design D3.
+def test_restore_clones_the_kb_bundle_only_with_kb_and_never_from_a_plain_zip():
+    steps = plays("playbooks/restore.yml")[-1]["tasks"]
+    bundle, remote = (next(t for t in steps if includes(t, name)) for name in ("kb_bundle.yml", "kb.yml"))
+    assert bundle["name"] == BUNDLE_INCLUDE
+    assert names(steps).index(RESTORE_BLOCK) < steps.index(bundle) < steps.index(remote)
+    from_the_bucket = {k: v for k, v in OWN_ARCHIVE.items() if k != "box_archive_file"}
+    assert restore_when(BUNDLE_INCLUDE, {**OWN_ARCHIVE, "box": WITH_KB})
+    assert restore_when(BUNDLE_INCLUDE, {**from_the_bucket, "box": WITH_KB})
+    assert not restore_when(BUNDLE_INCLUDE, {**MIGRATE_ZIP, "box": WITH_KB})
+    assert not restore_when(BUNDLE_INCLUDE, OWN_ARCHIVE)
+    look, use = plays(KB_BUNDLE)[0]["block"]
+    assert look["name"] == "Look for the bundle" and use["when"] == f"{look['register']}.rc == 0"
+    for t in use["block"]:
+        if "ansible.builtin.command" in t:
+            assert t["ansible.builtin.command"]["cmd"].startswith("podman exec --user 10000 {{ box.name }} "), t["name"]
+
+
+TASKS = "roles/box/tasks"
+
+
+def reached(path):
+    """Return the role's task files a playbook or a task file reaches, e.g. main.yml → {"host.yml", "box.yml", "kb.yml", …}."""
+    found = set()
+    for t in tasks(path):
+        files = [t.get(f"ansible.builtin.{module}") for module in ("import_tasks", "include_tasks")]
+        files += [t.get(f"ansible.builtin.{module}", {}).get("tasks_from") for module in ("import_role", "include_role")]
+        for name in filter(None, files):
+            found |= {name, *reached(f"{TASKS}/{name}")}
+    return found
+
+
+# A file the agent puts at the bundle's name must not become the KB at an apply: 0010-kb-history design D3.
+def test_apply_never_reads_the_kb_bundle():
+    assert plays("playbooks/apply.yml")[-1]["roles"] == ["alxb1t.agent_iac.box"]
+    files = reached(f"{TASKS}/main.yml")
+    assert "kb.yml" in files
+    for path in ("playbooks/apply.yml", f"{TASKS}/main.yml", *(f"{TASKS}/{name}" for name in sorted(files))):
+        text = (ROOT / path).read_text()
+        assert "kb.bundle" not in text and "kb_bundle.yml" not in text, path
+    assert "kb_bundle.yml" in reached("playbooks/restore.yml")
+    assert "kb.bundle" in (ROOT / KB_BUNDLE).read_text()
+
+
+GIT_ENV = {"PATH": "/usr/bin:/bin", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
+for _role in ("AUTHOR", "COMMITTER"):
+    GIT_ENV |= {f"GIT_{_role}_NAME": "example", f"GIT_{_role}_EMAIL": "example@example.invalid"}
+
+
+def git(cwd, *args):
+    """Return the stdout of a git command run in cwd, with no git config of this machine."""
+    return subprocess.run(["git", *args], cwd=cwd, env=GIT_ENV, capture_output=True, text=True, check=True).stdout
+
+
+def guarded(items, guards=()):
+    """Yield every task under items with the `when`s that guard it, its blocks' first."""
+    for t in items:
+        whens = (*guards, *([t["when"]] if "when" in t else []))
+        if "block" in t:
+            yield from guarded(t["block"], whens)
+        else:
+            yield t, whens
+
+
+def run_kb_bundle(data, remote, edit=lambda t: t):
+    """Run kb_bundle.yml here, the mount at data and box.kb at remote; return the failed task's name and what ran.
+
+    A command runs without its `podman exec … example`; `when`, `register` and `failed_when` are read as Ansible does.
+    """
+    env, ran = jinja_env(), {}
+    scope = {"box": {"name": "example", "kb": str(remote)}, "manifest": {"blueprint_mount": str(data)}}
+    for t, whens in guarded(plays(KB_BUNDLE)):
+        t = edit(t)
+        if not all(env.compile_expression(when)(**scope) for when in whens):
+            continue
+        if "ansible.builtin.debug" in t:
+            ran[t["name"]] = env.from_string(t["ansible.builtin.debug"]["msg"]).render(scope)
+            continue
+        cmd = t["ansible.builtin.command"]
+        words = shlex.split(env.from_string(cmd if isinstance(cmd, str) else cmd["cmd"]).render(scope))
+        assert words[:2] == ["podman", "exec"]
+        done = subprocess.run(words[words.index("example") + 1 :], env=GIT_ENV, capture_output=True, text=True, check=False)
+        ran[t["name"]] = scope[t.get("register", "box_last")] = {"rc": done.returncode, "stderr": done.stderr}
+        failed_when = t.get("failed_when", done.returncode != 0)
+        if failed_when if isinstance(failed_when, bool) else env.compile_expression(failed_when)(**scope):
+            return t["name"], ran
+    return None, ran
+
+
+def bundled_kb(tmp_path):
+    """Make a KB repo with one commit and a volume holding the bundle of a clone one commit ahead; return both paths."""
+    data, remote, work = tmp_path / "data", tmp_path / "kb.git", tmp_path / "work"
+    data.mkdir()
+    git(tmp_path, "init", "-q", "--bare", "-b", "main", remote.name)
+    git(tmp_path, "init", "-q", "-b", "main", work.name)
+    git(work, "remote", "add", "origin", str(remote))
+    git(work, "commit", "-q", "--allow-empty", "-m", "pushed")
+    git(work, "push", "-q", "origin", "main")
+    git(work, "commit", "-q", "--allow-empty", "-m", "never pushed")
+    git(work, "bundle", "create", "-q", str(data / "kb.bundle"), "--all")
+    return data, remote
+
+
+# After the fetch the unpushed commit reads ahead, so the box's sync pushes it at a turn's end: 0010-kb-history design D3.
+def test_the_kb_bundle_clone_is_ahead_by_the_unpushed_commit(tmp_path):
+    data, remote = bundled_kb(tmp_path)
+    refs = git(remote, "for-each-ref")
+
+    failed, ran = run_kb_bundle(data, remote)
+
+    assert failed is None and "Warn that the fetch failed" not in ran
+    kb = data / "kb"
+    assert git(kb, "log", "--format=%s").splitlines() == ["never pushed", "pushed"]
+    assert git(kb, "remote", "get-url", "origin").strip() == str(remote)
+    assert git(kb, "status", "-sb").splitlines()[0] == "## main...origin/main [ahead 1]"
+    assert not (data / "kb.bundle").exists()
+    assert git(remote, "for-each-ref") == refs
+
+
+def test_a_kb_bundle_clone_outlives_an_unreachable_remote(tmp_path):
+    data, _ = bundled_kb(tmp_path)
+
+    failed, ran = run_kb_bundle(data, tmp_path / "gone.git")
+
+    assert failed is None
+    assert git(data / "kb", "log", "--format=%s").splitlines() == ["never pushed", "pushed"]
+    warning = ran["Warn that the fetch failed"]
+    assert warning.startswith("warning:") and ran["Fetch the KB's remote"]["stderr"].strip() in warning
+    assert not (data / "kb.bundle").exists()
+    assert task(KB_BUNDLE, "Fetch the KB's remote")["failed_when"] is False
+
+
+def test_the_bundle_run_catches_a_fetch_that_may_fail(tmp_path):
+    data, _ = bundled_kb(tmp_path)
+    failed, _ = run_kb_bundle(data, tmp_path / "gone.git", edit=lambda t: {k: v for k, v in t.items() if k != "failed_when"})
+    assert failed == "Fetch the KB's remote"
+    assert (data / "kb.bundle").exists()
+
+
+# With no bundle the clone from the remote runs, as before: 0010-kb-history design D3.
+def test_without_a_kb_bundle_nothing_is_cloned(tmp_path):
+    (tmp_path / "data").mkdir()
+    failed, ran = run_kb_bundle(tmp_path / "data", tmp_path / "kb.git")
+    assert failed is None and list(ran) == ["Look for the bundle"]
+    assert not (tmp_path / "data" / "kb").exists()
+
+
 def run_drill_check(home):
     """Run the drill's check on a folder standing in for the imported volume; return the finished process."""
     script = plays("playbooks/restore_drill.yml")[-1]["vars"]["box_drill_check"]

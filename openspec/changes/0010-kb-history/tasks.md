@@ -5,7 +5,7 @@ The bundle goes into the nightly backup, then the restore reads it, then the dri
 ## Progress
 
 - [x] 1 — the bundle in the nightly backup · moderate
-- [ ] 2 — the restore rebuilds the KB from the bundle · hard
+- [x] 2 — the restore rebuilds the KB from the bundle · hard
 - [ ] 3 — the drill, the documents and the version 0.5.5 · moderate
 
 ## 1 — the bundle in the nightly backup
@@ -19,12 +19,12 @@ The bundle goes into the nightly backup, then the restore reads it, then the dri
 
 ## 2 — the restore rebuilds the KB from the bundle
 
-- [ ] 2.1 Write `roles/box/tasks/kb_bundle.yml`, per the table of [D3](design.md#d3).
+- [x] 2.1 Write `roles/box/tasks/kb_bundle.yml`, per the table of [D3](design.md#d3).
   Verify: `grep -q 'remote set-url origin' roles/box/tasks/kb_bundle.yml` exits `0`.
-- [ ] 2.2 In `playbooks/restore.yml`, add *Remove the volume's KB bundle* per [D2](design.md#d2) and the include of
+- [x] 2.2 In `playbooks/restore.yml`, add *Remove the volume's KB bundle* per [D2](design.md#d2) and the include of
   `kb_bundle.yml` per [D3](design.md#d3); update the play's header comment.
   Verify: `grep -q 'tasks_from: kb_bundle.yml' playbooks/restore.yml` exits `0`.
-- [ ] 2.3 In `tests/test_plays.py`, add `test_the_kb_bundle_clone_is_ahead_by_the_unpushed_commit` and the other
+- [x] 2.3 In `tests/test_plays.py`, add `test_the_kb_bundle_clone_is_ahead_by_the_unpushed_commit` and the other
   tests [Tests](design.md#tests) lists for [D2](design.md#d2) and [D3](design.md#d3).
   Verify: `uv run pytest -q tests/test_plays.py -k "bundle and not drill"` exits `0`.
 

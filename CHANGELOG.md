@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - With `kb:`, the nightly backup puts `kb.bundle`, the KB's history, into the archive, which `hermes backup` leaves out; a bundle that fails uploads nothing.
 
+### Changed
+
+- With `kb:`, `restore` clones the KB from the archive's `kb.bundle`, then sets `origin` and fetches it, so a commit never pushed comes back and reads ahead. A fetch that fails is a warning; nothing is pushed.
+- An archive with no bundle, or a plain `.zip`, clones the KB from its remote as before, and the volume's old bundle is removed before the import.
+
 ## [0.5.4] - 2026-12-18
 
 Gate: local 0m58s · CI not read under mf-ship · 0.5.3: local 0m20s · CI not read under mf-ship

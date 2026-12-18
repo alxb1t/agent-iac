@@ -36,6 +36,8 @@
 # box's blueprint sync, so a migrated box starts on the blueprint. Why: 0004-the-handover design D8; 0007 design D7.
 # Only a plain .zip is a hand-installed Hermes's; a .zip.age is a box's own, and its .env holds keys
 # `hermes auth add` wrote. Why: 0005-the-migration design D2.
+# Once the box runs, the KB is cloned from the archive's bundle, or from its remote where the import left none.
+# Why: 0010-kb-history design D2 and D3.
 - name: Restore the box
   hosts: box
   gather_facts: false
@@ -76,6 +78,14 @@
           ansible.builtin.command:
             argv: [podman, unshare, rm, -rf, "{{ box_volume.stdout }}/.config.yaml.blueprint"]
           changed_when: true
+
+        # The import overlays the volume, so an archive with no bundle must not meet the volume's old one.
+        # Why: 0010-kb-history design D2.
+        - name: Remove the volume's KB bundle
+          ansible.builtin.command:
+            argv: [podman, unshare, rm, -rf, "{{ box_volume.stdout }}/kb.bundle"]
+          changed_when: true
+          when: box.kb is defined
 
         - name: Import the archive
           ansible.builtin.command:
@@ -130,6 +140,14 @@
             state: started
             scope: user
 
+    # A plain .zip's kb.bundle, if any, is not the box's KB. Why: 0010-kb-history design D3.
+    - name: Rebuild the KB from the archive's bundle
+      ansible.builtin.include_role:
+        name: alxb1t.agent_iac.box
+        tasks_from: kb_bundle.yml
+      when: box.kb is defined and not box_migrates
+
+    # After a clone from the bundle this finds .git and clones nothing.
     - name: Clone the KB from its remote
       ansible.builtin.include_role:
         name: alxb1t.agent_iac.box

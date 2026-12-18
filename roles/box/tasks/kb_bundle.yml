@@ -1,0 +1,53 @@
+---
+# Restore includes this file and apply never reaches it, so apply clones from the remote whatever the volume holds.
+# Its own user and bus, as kb.yml. Why: 0010-kb-history design D3.
+- name: Rebuild the KB from the bundle
+  become: true
+  become_user: "{{ box_user }}"
+  environment: "{{ box_user_env }}"
+  block:
+    # rc 0 or 1 is test's answer; anything else is podman's, while the container is still starting.
+    - name: Look for the bundle
+      ansible.builtin.command: podman exec {{ box.name }} test -f {{ manifest.blueprint_mount }}/kb.bundle
+      register: box_kb_bundle
+      until: box_kb_bundle.rc in [0, 1]
+      retries: 10
+      delay: 3
+      changed_when: false
+      failed_when: box_kb_bundle.rc not in [0, 1]
+
+    - name: Clone the bundle and fetch the remote
+      when: box_kb_bundle.rc == 0
+      block:
+        # A bundle that cannot be cloned fails here, as a refused clone does in kb.yml.
+        - name: Clone the KB from the bundle
+          ansible.builtin.command:
+            cmd: >-
+              podman exec --user 10000 {{ box.name }}
+              git clone {{ manifest.blueprint_mount }}/kb.bundle {{ manifest.blueprint_mount }}/kb
+          changed_when: true
+
+        - name: Point the KB at its remote
+          ansible.builtin.command:
+            cmd: >-
+              podman exec --user 10000 {{ box.name }}
+              git -C {{ manifest.blueprint_mount }}/kb remote set-url origin {{ box.kb }}
+          changed_when: true
+
+        # A remote wiped or out of reach is what the bundle is for: the clone stands, and the run goes on.
+        - name: Fetch the KB's remote
+          ansible.builtin.command:
+            cmd: podman exec --user 10000 {{ box.name }} git -C {{ manifest.blueprint_mount }}/kb fetch origin
+          register: box_kb_fetch
+          changed_when: box_kb_fetch.rc == 0
+          failed_when: false
+
+        - name: Warn that the fetch failed
+          ansible.builtin.debug:
+            msg: "warning: the KB's remote was not fetched; the clone is the bundle's. {{ box_kb_fetch.stderr }}"
+          when: box_kb_fetch.rc != 0
+
+        - name: Remove the bundle
+          ansible.builtin.command:
+            cmd: podman exec --user 10000 {{ box.name }} rm -f {{ manifest.blueprint_mount }}/kb.bundle
+          changed_when: true
