@@ -37,9 +37,7 @@ back, and no later `apply` repairs it. A restore that fails loses the saved sett
 
 1. Make a **private** GitHub repo for the client's KB, e.g. `example/example-kb`. GitHub is the only host the box
    trusts: its host keys are pinned in `blueprints/base/.ssh/kb_known_hosts`, and `blueprints/base/.ssh/config`
-   makes every ssh of the agent to GitHub, the plugin's pushes included, use them and the deploy key. Before the
-   client's first clone, commit a `.gitignore` holding `.obsidian/` to the repo, so that Obsidian's settings and each
-   plugin's code stay out of a repo the box can write.
+   makes every ssh of the agent to GitHub, the plugin's pushes included, use them and the deploy key.
 2. Make a key pair for the box alone: `ssh-keygen -t ed25519 -N '' -C example-kb -f kb_deploy`.
 3. In the repo's **Settings → Deploy keys**, add `kb_deploy.pub` and tick **Allow write access**. Then, in
    **Settings → Rules → Rulesets**, add a branch ruleset on the default branch, set its **Enforcement status** to
@@ -65,9 +63,14 @@ A clone GitHub refuses fails `apply` with the repository and git's message; chec
 ## 2 — The client: Obsidian
 
 1. Install [Obsidian](https://obsidian.md) and, in its community plugins, **Git**.
-2. Clone the KB repo with the client's own GitHub access, and open the clone as a vault.
-3. In the Git plugin's settings, set **Auto pull interval** to `1` minute and **Auto commit-and-sync interval** to
-   `5` minutes.
+2. Make a folder for the vault, e.g. `example-vault`, and clone the KB repo into it with the client's own GitHub
+   access. Open `example-vault` as the vault, not the clone.
+3. In the Git plugin's settings, set **Repository folder within the vault** to the clone's folder, e.g. `example-kb`.
+   Then set **Auto pull interval** to `1` minute and **Auto commit-and-sync interval** to `5` minutes.
+
+The vault is around the clone because the box can write the KB repo. Obsidian keeps its settings and each plugin's
+code in the vault's `.obsidian/`, and runs that code on the client's machine, so `.obsidian/` stays outside the
+repository. A clone opened as a vault puts it inside, where the box can change it.
 
 Both sides write. The Git plugin pushes an edit made in Obsidian, and the box pulls it in a later turn of the agent.
 
