@@ -77,8 +77,9 @@ client deleted and the box changed is kept as that copy alone.
 
 A merge the box cannot finish, e.g. of a note the box deleted and the client changed, or with a file in its way, is
 aborted. The box's commits stay on the box, its log says `not merged` at each turn, and the agent is told once a
-session to tell the person. A merge or a rebase left in progress, e.g. by a killed process, stops the sync too, and
-the agent is told the same way: it stays until a person ends it in `/opt/data/kb`, e.g. with `git merge --abort`.
+session to tell the person, and again when the sync gets stuck anew after it healed. A merge or a rebase left in
+progress, e.g. by a killed process, stops the sync too, and the agent is told the same way: it stays until a person
+ends it in `/opt/data/kb`, e.g. with `git merge --abort`.
 
 ## 3 — The client: Hermes Desktop
 

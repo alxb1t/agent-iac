@@ -152,6 +152,8 @@ leaves stuck when a later turn's end finds nothing ahead or pushes.
 `on_pre_llm_call` returns `{"context": …}` once per `session_id` while any repo is stuck, else `None`. The line is
 `kb-shell: the knowledge base's notes are not reaching the remote: a merge with it cannot be finished. Tell the person.`
 
+When the last repo leaves stuck, `kb-shell` forgets which sessions it told, so a later stuck merge is told again.
+
 ### D9
 
 `runtimes/hermes.yaml` gains `HERMES_RESTART_DRAIN_TIMEOUT: "30"` beside `S6_SERVICES_GRACETIME: "60000"`. The

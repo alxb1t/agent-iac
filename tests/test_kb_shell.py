@@ -546,6 +546,15 @@ def test_a_file_in_the_way_aborts_and_tells_each_session_once(kb, sync, shell, c
     turn([sync, shell], sync, lambda: None)
     assert level(kb)
     assert shell.on_pre_llm_call(session_id="session-three") is None
+    shared(kb, "later.md")
+
+    def delete_what_the_client_changed():
+        client_writes(kb, "later.md", "client\n")
+        (kb.clone / "later.md").unlink()
+
+    turn([sync, shell], sync, delete_what_the_client_changed)
+    assert left_ahead(kb)
+    assert shell.on_pre_llm_call(session_id=SESSION) == STUCK
 
 
 def test_a_note_the_box_deleted_aborts(kb, sync, shell, caplog):

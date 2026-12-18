@@ -280,6 +280,8 @@ def _sync(module, repo, deadline):
             return
         _must(module, repo, deadline, "push", "--quiet")
     _stuck.discard(repo)
+    if not _stuck:
+        _told.clear()
 
 
 def _sync_under_lock(module, repo, deadline):

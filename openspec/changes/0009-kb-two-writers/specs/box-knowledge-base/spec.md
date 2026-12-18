@@ -68,8 +68,9 @@ When a file in the tree is in the merge's way, a conflict is of another kind, or
 reason than running out of time, `kb-shell`
 SHALL abort the merge, leave the box's commits local and log it at each turn. It SHALL give the agent, once a session,
 a line of context at the start of its next turn saying that the KB's notes are not reaching the remote and that the
-person should know. It SHALL do the same, aborting nothing, for a merge or a rebase it finds already in progress. A merge that ran out of
-time is aborted too, and the agent is told of it only when the abort leaves it in progress.
+person should know. Once no folder is stuck any more, it SHALL give the line again, to a session told before too, when a
+later merge sticks. It SHALL do the same, aborting nothing, for a merge or a rebase it finds already in progress. A merge
+that ran out of time is aborted too, and the agent is told of it only when the abort leaves it in progress.
 
 #### Scenario: A merge left in progress
 - **WHEN** the KB holds an unfinished merge at a turn's end
@@ -82,6 +83,10 @@ time is aborted too, and the agent is told of it only when the abort leaves it i
 #### Scenario: Told once
 - **WHEN** the merge could not be finished and two turns of one session start
 - **THEN** the first gets the line and the second gets none
+
+#### Scenario: Stuck again in one session
+- **WHEN** a session was told, a later turn's end heals the KB, and a later merge cannot be finished
+- **THEN** that session gets the line again
 
 #### Scenario: A conflict of another kind
 - **WHEN** the box deleted a note the other clone changed
