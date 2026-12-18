@@ -34,6 +34,10 @@ After that: `make status`, `make backup`, `make restore-drill`, and `make restor
 example's [RESTORE.md](examples/box/RESTORE.md). `make migrate ZIP=<path>` restores a local archive instead, e.g. a
 hand-installed Hermes's `hermes backup` zip: section 7 of the [host checklist](docs/host.md).
 
+A stop of the box, e.g. by an `apply` that restarts it, waits up to 30 s for an answer in progress. A longer answer is
+cut, and picked up at the next message. Either way Hermes sends its notice that it is shutting down and the task will
+be interrupted.
+
 ## What you need
 
 - On the operator's machine: `ansible-core`, `sops`, `age`, `rclone`.

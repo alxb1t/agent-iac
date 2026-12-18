@@ -4,15 +4,25 @@ How a box keeps a knowledge base (**KB**) the client reads in Obsidian, and how 
 operator does section 1 once per box; the client does sections 2 and 3 on their own devices.
 
 ```
- agent ──writes──▶ /opt/data/kb ──git-hook push──▶ private KB repo ──pull every minute──▶ Obsidian
+ agent ──writes──▶ /opt/data/kb ◀──pull, merge, push──▶ private KB repo ◀──pull, commit-and-sync──▶ Obsidian
  Hermes Desktop ──tailnet──▶ <target>:9119 (dashboard login)
 ```
 
-The box clones the KB once, at the first `make apply` with `kb:` set; it never pulls or resets it after, except
-`make restore` and `make migrate`, which delete `/opt/data/kb` and clone it afresh from the remote: a file the agent wrote but never
-pushed is not restored from the archive. The `git-hook` plugin pulls before the agent reads and pushes the files each turn changed, under the box's name: for the
-box `example`, `example <example@box.invalid>`. The `kb-shell` plugin beside it hands git-hook the notes the agent writes
-with the shell, which name no path. Where the KB sits among the repos: [architecture](architecture.md).
+The box clones the KB once, at the first `make apply` with `kb:` set, and `apply` leaves the clone alone after.
+`make restore` and `make migrate` delete `/opt/data/kb` and clone it afresh from the remote: a file the agent wrote
+but never pushed is not restored from the archive.
+
+The box syncs the KB in the agent's turns, with two plugins:
+
+- **Pull:** once a turn, before the first shell call or the first tool call on a file in the KB, a write included. A
+  KB with an uncommitted change is not pulled.
+- **Push:** at the turn's end `git-hook` commits and pushes the files the turn changed, under the box's name: for the
+  box `example`, `example <example@box.invalid>`. `kb-shell` hands it the notes the agent writes with the shell, which
+  name no path.
+- **Merge:** then, when the KB is still ahead of the remote, `kb-shell` fetches, merges and pushes. What fails on the
+  network or runs out of time is tried again at the next turn's end.
+
+Where the KB sits among the repos: [architecture](architecture.md).
 
 A deployment's own `blueprint/config.yaml` or `SOUL.md` replaces the base file whole. Keep in `config.yaml` `git-hook`
 and `kb-shell` in `plugins.enabled`, or the KB is never pushed, and `/opt/hermes/optional-skills/research/llm-wiki` in
@@ -53,11 +63,26 @@ A clone GitHub refuses fails `apply` with the repository and git's message; chec
 ## 2 — The client: Obsidian
 
 1. Install [Obsidian](https://obsidian.md) and, in its community plugins, **Git**.
-2. Clone the KB repo with the client's own GitHub access, and open the clone as a vault.
-3. In the Git plugin's settings, set **Auto pull interval** to `1` minute.
+2. Make a folder for the vault, e.g. `example-vault`, and clone the KB repo into it with the client's own GitHub
+   access. Open `example-vault` as the vault, not the clone.
+3. In the Git plugin's settings, set **Repository folder within the vault** to the clone's folder, e.g. `example-kb`.
+   Then set **Auto pull interval** to `1` minute and **Auto commit-and-sync interval** to `5` minutes.
 
-The agent pushes; the client mostly reads. An edit in Obsidian is pushed by the Git plugin, and the agent's next
-pull takes it. When both edit one file at once, git refuses the second push and the conflict stays visible in git.
+The vault is around the clone because the box can write the KB repo. Obsidian keeps its settings and each plugin's
+code in the vault's `.obsidian/`, and runs that code on the client's machine, so `.obsidian/` stays outside the
+repository. A clone opened as a vault puts it inside, where the box can change it.
+
+Both sides write. The Git plugin pushes an edit made in Obsidian, and the box pulls it in a later turn of the agent.
+
+When the box's merge finds the same lines of a note changed on both sides, or a note added under one name on both, the
+remote's version keeps the name and the box's is written beside it, e.g. `note.box-20261218T101500Z.md`. A note the
+client deleted and the box changed is kept as that copy alone.
+
+A merge the box cannot finish, e.g. of a note the box deleted and the client changed, or with a file in its way, is
+aborted. The box's commits stay on the box, its log says `not merged` at each turn, and the agent is told once a
+session to tell the person, and again when the sync gets stuck anew after it healed. A merge or a rebase left in
+progress, e.g. by a killed process, stops the sync too, and the agent is told the same way: it stays until a person
+ends it in `/opt/data/kb`, e.g. with `git merge --abort`.
 
 ## 3 — The client: Hermes Desktop
 

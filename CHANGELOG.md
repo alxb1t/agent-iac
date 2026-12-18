@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-18
+
+Gate: local 0m58s · CI not read under mf-ship · 0.5.3: local 0m20s · CI not read under mf-ship
+
+### Changed
+
+- `kb-shell` has `git-hook` pull the KB once in each turn, before a write tool too, so a note is not written on an old head.
+- `kb-shell` asks again after a failed lookup of the KB, and does nothing when `git-hook` lacks a name it uses.
+- At a turn's end `kb-shell` fetches, merges and pushes what the KB is ahead of its remote, under `git-hook`'s lock and within 20 s, so a KB the client pushed past ends level, and a note the shell commits itself is pushed.
+- A note changed on both sides is kept twice: the remote's keeps the name, the box's goes to `note.box-<UTC time>.md`. A merge that cannot be finished is aborted and logged at each turn, and the agent is told once a session, and again if it sticks anew after it healed.
+- A stop gives an answer in progress up to 30 s before it is cut: the manifest sets `HERMES_RESTART_DRAIN_TIMEOUT`, and a test holds it at least 30 s under the 60 s of grace.
+- Both `SOUL.md` files name the asking words, e.g. *note down* and *remember*, and keep such a thing out of the memory tool, where *please note down* had gone. The documents say how the KB syncs and what a stop does with an answer.
+- The collection is `0.5.4`; the example pins `v0.5.4`, and `docs/host.md` fetches the bootstrap of `v0.5.4`.
+- `docs/kb.md` makes the client's vault a folder that holds the clone, so `.obsidian/`, with its plugins' code, lies outside the repository the box writes.
+
+### Upgrade
+
+A deployment with its own `SOUL.md` copies the base file's KB paragraph, changed in `0.5.3` and in `0.5.4`. One with its own `config.yaml` keeps `git-hook`, `kb-shell` and the folder `/opt/hermes/optional-skills/research/llm-wiki`, as since `0.5.3`. A client whose vault is the clone itself moves it: close Obsidian, make a folder for the vault, move the clone into it and `.obsidian/` out of the clone beside it, open that folder as the vault and set **Repository folder within the vault** in the Git plugin to the clone's folder; where `.obsidian/` was committed to the KB repo, the next commit-and-sync takes it out.
+
 ## [0.5.3] - 2026-12-17
 
 Gate: local 0m20s · CI not read under mf-ship · 0.5.2: local 0m18s · CI not read under mf-ship

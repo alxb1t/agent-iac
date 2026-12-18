@@ -50,7 +50,8 @@ SHALL be compared with the copy of the blueprint's file that the last sync wrote
 `.config.yaml.blueprint`, so a setting the agent or its dashboard saves in `config.yaml` stays until the blueprint's
 `config.yaml` changes, and that replaces the file whole. A stop SHALL leave the agent time to end an answer in
 progress: the grace the manifest's `environment` gives the agent's own shutdown, Podman's stop timeout and systemd's
-stop timeout SHALL each be at least 10 seconds longer than the one before.
+stop timeout SHALL each be at least 10 seconds longer than the one before, and the drain time the `environment` gives
+an answer SHALL be at least 30 seconds shorter than that grace.
 
 #### Scenario: The service starts the gateway
 - **WHEN** the service starts
@@ -89,8 +90,8 @@ stop timeout SHALL each be at least 10 seconds longer than the one before.
 
 #### Scenario: The manifest's environment reaches the agent
 - **WHEN** the service starts a box whose runtime is `hermes`
-- **THEN** the container's environment holds `HERMES_DASHBOARD=1`, `WIKI_PATH=/opt/data/kb` and
-  `S6_SERVICES_GRACETIME=60000`
+- **THEN** the container's environment holds `HERMES_DASHBOARD=1`, `WIKI_PATH=/opt/data/kb`,
+  `S6_SERVICES_GRACETIME=60000` and `HERMES_RESTART_DRAIN_TIMEOUT=30`
 
 #### Scenario: The stop times are ordered
 - **WHEN** the quadlet of a box whose runtime is `hermes` is written
@@ -98,7 +99,8 @@ stop timeout SHALL each be at least 10 seconds longer than the one before.
 
 #### Scenario: A stop during an answer ends by itself
 - **WHEN** the service is stopped or restarted while the agent is answering
-- **THEN** the agent's shutdown ends within the grace, not by a kill, and the chat goes on at the next message
+- **THEN** an answer that ends within 30 seconds is sent whole, a longer one is cut, the shutdown ends within the grace
+  and not by a kill, and the chat goes on at the next message
 
 #### Scenario: The dashboard port listens on the tailnet address only
 - **WHEN** the service runs on a host whose tailnet IPv4 address is `100.64.0.1`

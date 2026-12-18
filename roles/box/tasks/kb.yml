@@ -1,5 +1,5 @@
 ---
-# Once: an existing clone may hold unpushed commits, and git-hook owns its sync.
+# Once: an existing clone may hold unpushed commits, and the sync plugins, git-hook and kb-shell, own its sync.
 # Why: 0003-the-knowledge-base design D7. Its own user and bus: restore includes it outside box.yml.
 - name: Clone the KB once
   when: box.kb is defined

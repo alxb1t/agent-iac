@@ -8,8 +8,18 @@ from conftest import ROOT
 CONFIG = ROOT / "blueprints" / "base" / "config.yaml"
 SOULS = [ROOT / "blueprints" / "base" / "SOUL.md", ROOT / "examples" / "box" / "blueprint" / "SOUL.md"]
 SKILL_DIR = "/opt/hermes/optional-skills/research/llm-wiki"
-# What each SOUL.md must say of the KB (0008 design D5).
-SOUL_WORDS = ["/opt/data/kb", "Markdown file", "before you say it is saved", "`llm-wiki`", "by themselves"]
+# What each SOUL.md must say of the KB (0008 design D5, 0009 design D10).
+SOUL_WORDS = [
+    "/opt/data/kb",
+    "Markdown file",
+    "before you say it is saved",
+    "`llm-wiki`",
+    "by themselves",
+    "note, note down, write down",
+    "remember, save or keep",
+    "memory tool",
+    "never the place",
+]
 
 
 def config_faults(config):

@@ -21,6 +21,8 @@ Each version is one change, cut, built, checked and released with the MinionsFac
 CLI is recorded, not pinned: `@fission-ai/openspec@1.11.0`, resolved on `PATH`.
 
 - **Worktrees:** `..` — each version is built in its own worktree, beside this checkout.
+- **Upgrade note:** a release that changes a base blueprint file a deployment may replace says, in the `### Upgrade`
+  paragraph of its `CHANGELOG.md` entry, what such a deployment copies.
 
 ## Layout — where things live here
 

@@ -17,6 +17,7 @@ environment:
   OBSIDIAN_VAULT_PATH: /opt/data/kb
   GIT_HOOK_ROOTS: /opt/data/kb
   S6_SERVICES_GRACETIME: "60000"
+  HERMES_RESTART_DRAIN_TIMEOUT: "30"
 ports:
   - 9119
 # Each runs in the image as the agent's user; the placeholder is the zip's path in the container.
