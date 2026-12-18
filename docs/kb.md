@@ -10,8 +10,14 @@ operator does section 1 once per box; the client does sections 2 and 3 on their 
 
 The box clones the KB once, at the first `make apply` with `kb:` set, and `apply` leaves the clone alone after.
 `make restore` and `make migrate` delete `/opt/data/kb`, rebuild it from the archive's bundle, `kb.bundle`, then fetch
-the remote, so a commit never pushed comes back. A file never committed is not restored. A plain `.zip`, or an archive
-with no bundle, clones from the remote.
+the remote, so a commit never pushed on the branch the box had checked out comes back. One on another branch does not
+come back as a branch, though the archive's bundle holds it. A file never committed is not restored. A plain `.zip`, or
+an archive with no bundle, clones from the remote.
+
+A restore from the bundle also brings back history the remote dropped since the archive, e.g. rewritten to remove a
+secret, and the box pushes it again at a turn's end. To get the remote's KB alone, send the agent no message after the
+restore, run `podman exec example rm -rf /opt/data/kb`, as the box user, then `make apply`, which clones it afresh. That
+also drops the commits never pushed.
 
 The box syncs the KB in the agent's turns, with two plugins:
 

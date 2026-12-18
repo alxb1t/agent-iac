@@ -1,11 +1,12 @@
 ## ADDED Requirements
 
 ### Requirement: The nightly archive carries the KB's history
-When `box.yaml` sets `kb`, the backup SHALL first remove whatever is at `kb.bundle` and `kb.bundle.lock` under the
-blueprint mount. When `kb`
+When `box.yaml` sets `kb`, the backup SHALL first remove whatever is at `kb.bundle`, `kb.bundle.branch` and
+`kb.bundle.lock` under the blueprint mount. When `kb`
 under the mount is a git repository holding a commit, it SHALL then write `git bundle create --all` of it to `kb.bundle`,
-in the container as the agent's user, just before the manifest's `backup` command, and SHALL remove that file when the
-script exits.
+in the container as the agent's user, just before the manifest's `backup` command. When `HEAD` has a commit, it SHALL
+write the checked-out branch's name to `kb.bundle.branch`, empty for a detached `HEAD`. It SHALL remove both files when
+the script exits.
 
 A bundle that fails SHALL end the backup before any upload, with `the KB bundle failed` in the system log. A box with no
 `kb`, no clone, or a clone with no commit SHALL make no bundle, and its backup SHALL go on.
@@ -33,15 +34,16 @@ A bundle that fails SHALL end the backup before any upload, with `the KB bundle 
 `restore` SHALL fetch the newest archive (or a named one), decrypt it on the machine running it, stop the service,
 remove `.config.yaml.blueprint` from the blueprint mount, import the archive into the state volume with the manifest's
 `restore` command, run the box's installed blueprint sync, and start the service. When `box.yaml` sets `kb`, it SHALL
-also remove `kb.bundle` from the blueprint mount before the import and `kb` after it, and then, with the service running,
-make `kb` anew.
+also remove `kb.bundle` and `kb.bundle.branch` from the blueprint mount before the import and `kb` after it, and then,
+with the service running, make `kb` anew.
 
 No other step SHALL be needed for the agent to resume with its previous state. An archive that holds no
 `.config.yaml.blueprint`, a hand-installed Hermes's or a box's own from before this sync existed, gets the blueprint's
 `config.yaml` in place of its own.
 
 When `box.yaml` sets `kb`, the import left a `kb.bundle` and the archive is not a plain `.zip`, `restore` SHALL clone that bundle into `kb`, in
-the container as the agent's user, set `origin` to the `kb` of `box.yaml`, fetch `origin` and remove the bundle. A fetch
+the container as the agent's user, on the branch `kb.bundle.branch` names when it names one, set `origin` to the `kb` of
+`box.yaml`, fetch `origin` and remove the bundle and `kb.bundle.branch`. A fetch
 that fails SHALL be printed as a warning and SHALL NOT fail the restore, and `restore` SHALL push nothing.
 
 With `kb` set and no such bundle, it SHALL clone `kb` from its remote. A file of the KB that was never committed is not
@@ -68,6 +70,10 @@ archive, SHALL keep its `.env`.
   commit never pushed, and the fetch succeeds against a KB repo that has that branch
 - **THEN** `/opt/data/kb` is a clone with that commit, `ahead` of `origin`, which is the KB repo
 - **AND** `/opt/data/kb.bundle` is gone, and nothing was pushed
+
+#### Scenario: The KB comes back on the box's branch
+- **WHEN** `restore` clones from the bundle of a KB that had `main` checked out and another branch on the same commit
+- **THEN** `/opt/data/kb` has `main` checked out
 
 #### Scenario: The KB comes back from its remote
 - **WHEN** `restore` runs on a box with `kb` set, with an archive holding no `kb.bundle`, while the volume holds one

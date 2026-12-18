@@ -83,7 +83,13 @@
         # Why: 0010-kb-history design D2.
         - name: Remove the volume's KB bundle
           ansible.builtin.command:
-            argv: [podman, unshare, rm, -rf, "{{ box_volume.stdout }}/kb.bundle"]
+            argv:
+              - podman
+              - unshare
+              - rm
+              - -rf
+              - "{{ box_volume.stdout }}/kb.bundle"
+              - "{{ box_volume.stdout }}/kb.bundle.branch"
           changed_when: true
           when: box.kb is defined
 

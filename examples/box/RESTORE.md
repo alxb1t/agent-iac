@@ -18,8 +18,12 @@ or once the client has bootstrapped a re-flashed Pi with their own key.
    where sops looks by default. The same key decrypts `secrets.sops.yaml`.
 2. Run `make restore`. It downloads the newest archive, decrypts it on your machine, stops the agent, imports the
    archive, runs the blueprint's sync and starts the agent again. With `kb:`, it then rebuilds the knowledge base from
-   the archive's `kb.bundle`, its history, and fetches its repo, so a commit never pushed comes back; a file never
-   committed does not. A plain `.zip`, or an archive with no `kb.bundle`, clones it from the repo. The decrypted copy is
+   the archive's `kb.bundle`, its history, and fetches its repo, so a commit never pushed on the branch the box had
+   checked out comes back; one on another branch does not come back as a branch, and a file never committed does not
+   come back. A plain `.zip`, or an archive with no `kb.bundle`, clones it from the repo. History the repo dropped since
+   the archive, e.g. rewritten to remove a secret, also comes back, and the box pushes it again at a turn's end: to get
+   the repo's KB alone, send the agent no message, run `podman exec <name> rm -rf /opt/data/kb` on the box, as the box
+   user, then `make apply`, which clones it afresh and drops the commits never pushed. The decrypted copy is
    removed from your machine and from the box. An archive taken before `0.5.2` has no copy of the blueprint's
    `config.yaml`, so the blueprint's file replaces the archive's own. When a restore fails, run it again: the next
    `make apply` would otherwise put the blueprint's `config.yaml` in place, without the settings saved in it.
@@ -68,7 +72,7 @@ through the box.
 3. Clone the bundle and point the clone at the KB repo:
 
    ```sh
-   git clone kb.bundle <folder>
+   git clone --branch <branch> kb.bundle <folder>
    git -C <folder> remote set-url origin <the KB repo>
    ```
 

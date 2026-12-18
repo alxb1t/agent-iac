@@ -506,7 +506,8 @@ WITH_KB = {"name": "example", "kb": "git@github.com:example/example-kb.git"}
 # Why: 0010-kb-history design D2.
 def test_restore_drops_the_volumes_kb_bundle_before_the_import():
     rm = task("playbooks/restore.yml", "Remove the volume's KB bundle")
-    assert argv(rm) == ["podman", "unshare", "rm", "-rf", "{{ box_volume.stdout }}/kb.bundle"]
+    volume = "{{ box_volume.stdout }}"
+    assert argv(rm) == ["podman", "unshare", "rm", "-rf", f"{volume}/kb.bundle", f"{volume}/kb.bundle.branch"]
     assert rm["when"] == "box.kb is defined"
     steps = names(task("playbooks/restore.yml", RESTORE_BLOCK)["block"])
     assert steps.index("Read the volume's path") < steps.index(rm["name"]) < steps.index("Import the archive")
@@ -560,6 +561,8 @@ def test_apply_never_reads_the_kb_bundle():
 GIT_ENV = {"PATH": "/usr/bin:/bin", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
 for _role in ("AUTHOR", "COMMITTER"):
     GIT_ENV |= {f"GIT_{_role}_NAME": "example", f"GIT_{_role}_EMAIL": "example@example.invalid"}
+# Upstream git's default branch name, which a build of this machine's git may change: a clone's guess depends on it.
+GIT_ENV |= {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "init.defaultBranch", "GIT_CONFIG_VALUE_0": "master"}
 
 
 def git(cwd, *args):
@@ -595,7 +598,9 @@ def run_kb_bundle(data, remote, edit=lambda t: t):
         words = shlex.split(env.from_string(cmd if isinstance(cmd, str) else cmd["cmd"]).render(scope))
         assert words[:2] == ["podman", "exec"]
         done = subprocess.run(words[words.index("example") + 1 :], env=GIT_ENV, capture_output=True, text=True, check=False)
-        ran[t["name"]] = scope[t.get("register", "box_last")] = {"rc": done.returncode, "stderr": done.stderr}
+        # The command module strips the trailing newline of stdout.
+        result = {"rc": done.returncode, "stdout": done.stdout.rstrip("\r\n"), "stderr": done.stderr}
+        ran[t["name"]] = scope[t.get("register", "box_last")] = result
         failed_when = t.get("failed_when", done.returncode != 0)
         if failed_when if isinstance(failed_when, bool) else env.compile_expression(failed_when)(**scope):
             return t["name"], ran
@@ -612,7 +617,10 @@ def bundled_kb(tmp_path):
     git(work, "commit", "-q", "--allow-empty", "-m", "pushed")
     git(work, "push", "-q", "origin", "main")
     git(work, "commit", "-q", "--allow-empty", "-m", "never pushed")
+    # A second branch on main's commit: the bundle's HEAD is a commit alone, so the branch is named beside it.
+    git(work, "branch", "notes")
     git(work, "bundle", "create", "-q", str(data / "kb.bundle"), "--all")
+    (data / "kb.bundle.branch").write_text("main\n")
     return data, remote
 
 
@@ -629,7 +637,23 @@ def test_the_kb_bundle_clone_is_ahead_by_the_unpushed_commit(tmp_path):
     assert git(kb, "remote", "get-url", "origin").strip() == str(remote)
     assert git(kb, "status", "-sb").splitlines()[0] == "## main...origin/main [ahead 1]"
     assert not (data / "kb.bundle").exists()
+    assert not (data / "kb.bundle.branch").exists()
     assert git(remote, "for-each-ref") == refs
+
+
+# A detached HEAD has no branch name: the backup leaves the name file empty, and the clone is git's own.
+@pytest.mark.parametrize("name_file", ["", None], ids=["empty", "missing"])
+def test_a_kb_bundle_with_no_branch_name_still_clones(tmp_path, name_file):
+    data, remote = bundled_kb(tmp_path)
+    if name_file is None:
+        (data / "kb.bundle.branch").unlink()
+    else:
+        (data / "kb.bundle.branch").write_text(name_file)
+
+    failed, _ = run_kb_bundle(data, remote)
+
+    assert failed is None
+    assert git(data / "kb", "log", "--format=%s").splitlines() == ["never pushed", "pushed"]
 
 
 def test_a_kb_bundle_clone_outlives_an_unreachable_remote(tmp_path):

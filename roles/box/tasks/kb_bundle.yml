@@ -19,12 +19,24 @@
     - name: Clone the bundle and fetch the remote
       when: box_kb_bundle.rc == 0
       block:
+        # A bundle's HEAD is a commit with no branch name, so a clone may guess another branch on that commit. The
+        # backup writes the name beside it; empty or missing for a detached HEAD. Why: 0010-kb-history design D3.
+        - name: Read the bundle's branch
+          ansible.builtin.command:
+            cmd: >-
+              podman exec --user 10000 {{ box.name }}
+              sh -c '[ ! -f {{ manifest.blueprint_mount }}/kb.bundle.branch ] ||
+              cat {{ manifest.blueprint_mount }}/kb.bundle.branch'
+          register: box_kb_branch
+          changed_when: false
+
         # A bundle that cannot be cloned fails here, as a refused clone does in kb.yml.
         - name: Clone the KB from the bundle
           ansible.builtin.command:
             cmd: >-
               podman exec --user 10000 {{ box.name }}
-              git clone {{ manifest.blueprint_mount }}/kb.bundle {{ manifest.blueprint_mount }}/kb
+              git clone {% if box_kb_branch.stdout %}--branch {{ box_kb_branch.stdout | quote }}{% endif %}
+              {{ manifest.blueprint_mount }}/kb.bundle {{ manifest.blueprint_mount }}/kb
           changed_when: true
 
         - name: Point the KB at its remote
@@ -49,5 +61,7 @@
 
         - name: Remove the bundle
           ansible.builtin.command:
-            cmd: podman exec --user 10000 {{ box.name }} rm -f {{ manifest.blueprint_mount }}/kb.bundle
+            cmd: >-
+              podman exec --user 10000 {{ box.name }}
+              rm -f {{ manifest.blueprint_mount }}/kb.bundle {{ manifest.blueprint_mount }}/kb.bundle.branch
           changed_when: true

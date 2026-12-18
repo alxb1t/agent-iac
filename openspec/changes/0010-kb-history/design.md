@@ -45,23 +45,30 @@ bundle can be cloned; the documents give the way back from a wiped KB.
 
 ```sh
 podman exec --user 10000 <name> sh -c 'set -e
-  rm -rf /opt/data/kb.bundle /opt/data/kb.bundle.lock
+  rm -rf /opt/data/kb.bundle /opt/data/kb.bundle.branch /opt/data/kb.bundle.lock
   [ -d /opt/data/kb/.git ] || exit 0
   commit=$(git -C /opt/data/kb rev-list -n 1 --all)
-  [ -z "$commit" ] || git -C /opt/data/kb bundle create /opt/data/kb.bundle --all' || fail "the KB bundle failed"
+  [ -n "$commit" ] || exit 0
+  if git -C /opt/data/kb rev-parse -q --verify HEAD >/dev/null; then git -C /opt/data/kb branch --show-current >/opt/data/kb.bundle.branch; fi
+  git -C /opt/data/kb bundle create /opt/data/kb.bundle --all' || fail "the KB bundle failed"
 ```
 
 The paths come from `manifest.blueprint_mount`. The removal runs on every run of a box with `kb:`, a bundle made or not,
-so a file the agent wrote at that name is never archived as the KB. `git bundle create` writes through
+so a file the agent wrote at those names is never archived as the KB's. `git bundle create` writes through
 `kb.bundle.lock`, which a killed run leaves behind, so it is removed too; the script's `flock` keeps another run off it.
 
-The `trap` removes the bundle with the zip, in the same `rm -f`. A box with no `kb:` renders the script it renders today.
+A bundle records `HEAD` as a commit with no branch name, and a clone guesses one among the branches on that commit. So
+the checked-out branch's name goes to `kb.bundle.branch`: empty for a detached `HEAD`, and not written for a `HEAD` with
+no commit, whose branch the bundle does not hold.
+
+The `trap` removes both files with the zip, in the same `rm -f`. A box with no `kb:` renders the script it renders today.
 
 ### D2
 
-`restore.yml` gains *Remove the volume's KB bundle*, `podman unshare rm -rf <volume>/kb.bundle`, when `box.kb is
-defined`. It stands between *Read the volume's path* and *Import the archive*. `hermes import` overlays the volume, so
-without it an archive with no bundle would meet the volume's old one.
+`restore.yml` gains *Remove the volume's KB bundle*,
+`podman unshare rm -rf <volume>/kb.bundle <volume>/kb.bundle.branch`, when `box.kb is defined`. It stands between *Read
+the volume's path* and *Import the archive*. `hermes import` overlays the volume, so without it an archive with no
+bundle would meet the volume's old one, or a bundle with no branch name the volume's old name.
 
 The drill needs no such step: its scratch volume is new.
 
@@ -74,11 +81,12 @@ as `kb.yml` does, and every git command runs as `podman exec --user 10000`.
 | task | does |
 |---|---|
 | *Look for the bundle* | `podman exec <name> test -f <mount>/kb.bundle`, retried while the container starts, as *Look for the KB clone* is |
-| *Clone the KB from the bundle* | `git clone <mount>/kb.bundle <mount>/kb` |
+| *Read the bundle's branch* | `cat <mount>/kb.bundle.branch` when it is a file, else nothing |
+| *Clone the KB from the bundle* | `git clone <mount>/kb.bundle <mount>/kb`, with `--branch <name>` when a name was read |
 | *Point the KB at its remote* | `git -C <mount>/kb remote set-url origin <box.kb>` |
 | *Fetch the KB's remote* | `git -C <mount>/kb fetch origin`, `failed_when: false` |
 | *Warn that the fetch failed* | `debug`, a message starting `warning:`, with git's stderr, when the fetch's rc is not `0` |
-| *Remove the bundle* | `podman exec --user 10000 <name> rm -f <mount>/kb.bundle` |
+| *Remove the bundle* | `podman exec --user 10000 <name> rm -f <mount>/kb.bundle <mount>/kb.bundle.branch` |
 
 The tasks after *Look for the bundle* run only when its rc is `0`. *Clone the KB from its remote* then finds `.git` and
 clones nothing; with no bundle it clones, as today.
@@ -103,7 +111,9 @@ A git command that fails ends on `drill failed: the KB bundle`. With no bundle i
 ### D5
 
 - `docs/kb.md`: `make restore` and `make migrate` rebuild `/opt/data/kb` from the archive's bundle, then fetch the remote.
-  A file never committed is not restored. A plain `.zip`, or an archive with no bundle, clones from the remote.
+  A commit never pushed comes back on the checked-out branch alone, and a file never committed is not restored. A plain
+  `.zip`, or an archive with no bundle, clones from the remote. History the remote dropped since the archive comes back
+  too, and both documents give the way to a fresh clone instead.
 - `docs/kb.md`, section 1, step 4: each nightly archive holds the KB's history under the bucket's lock, and the step
   links [RESTORE.md](../../../examples/box/RESTORE.md) for the way back; written in `docs/kb.md`, the link's target is
   `../examples/box/RESTORE.md`.
@@ -115,7 +125,7 @@ The new section is done on the operator's or the client's machine, with their ow
 
 1. Pick an archive from before the wipe, soon: the box keeps its newest five.
 2. Download it and decrypt it with `age`, then take `kb.bundle` out of the zip.
-3. `git clone kb.bundle <folder>`, then `git -C <folder> remote set-url origin <the KB repo>`.
+3. `git clone --branch <branch> kb.bundle <folder>`, then `git -C <folder> remote set-url origin <the KB repo>`.
 4. `git -C <folder> push --force origin <branch>`; where a ruleset blocks force pushes, set it to **Disabled** for this
    push and **Active** again after.
 5. Delete the zip: it is the agent's state in clear. Keep the downloaded `.zip.age` until the KB is back.

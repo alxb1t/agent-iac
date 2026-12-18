@@ -9,12 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- With `kb:`, the nightly backup puts `kb.bundle`, the KB's history, into the archive, which `hermes backup` leaves out; a bundle that fails uploads nothing.
+- With `kb:`, the nightly backup puts `kb.bundle`, the KB's history, into the archive, which `hermes backup` leaves out, with `kb.bundle.branch`, the checked-out branch's name; a bundle that fails uploads nothing.
 - The restore drill clones an archive's `kb.bundle` and prints `kb: <n> commits`, so a bundle that cannot be cloned fails the drill.
 
 ### Changed
 
-- With `kb:`, `restore` clones the KB from the archive's `kb.bundle`, then sets `origin` and fetches it, so a commit never pushed comes back and reads ahead. A fetch that fails is a warning; nothing is pushed.
+- With `kb:`, `restore` clones the KB from the archive's `kb.bundle`, on the branch the box had checked out, then sets `origin` and fetches it, so a commit of that branch never pushed comes back and reads ahead. History the remote dropped since the archive comes back too. A fetch that fails is a warning; `restore` pushes nothing.
 - An archive with no bundle, or a plain `.zip`, clones the KB from its remote as before, and the volume's old bundle is removed before the import.
 - The documents say what a restore brings back, and `RESTORE.md` how a KB wiped on GitHub is pushed again by hand. The version is `0.5.5`.
 

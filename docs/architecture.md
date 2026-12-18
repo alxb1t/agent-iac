@@ -124,7 +124,8 @@ This section decides how a secret reaches the box, and how a backup is proven.
 - At 04:00, cron runs the manifest's `backup` in the running container, and `age` encrypts the zip to the keys of
   `.sops.yaml`, into a file on the box's disk. `rclone copyto` uploads that file to the R2 bucket in `box.yaml`, and
   the script removes it when it exits. The agent keeps running. With a `kb`, the script first writes the KB's history
-  to `kb.bundle` in the volume, so the archive holds it, and removes that file too.
+  to `kb.bundle` in the volume, and the checked-out branch's name to `kb.bundle.branch`, so the archive holds them, and
+  removes those files too.
 - The box keeps its newest five archives. The bucket's lock rule refuses to delete one younger than four days, and
   the box's token cannot lift it, so a compromised box cannot erase the newest nights.
 - A restore is one step, from the operator's or the client's machine: fetch, decrypt there, stop, import with the

@@ -230,7 +230,8 @@ case "$1" in
     *" sh -c "*) exec sh -c "$(printf '%s' "$7" | sed "s#/opt/data#$DATA#g")";;
     *" rm -f "*) shift 6; for f; do rm -f "$DATA${f#/opt/data}"; done;;
     *) mkdir -p "$DATA/backups"; echo zip > "$DATA/backups/agent-iac.zip"
-      [ ! -f "$DATA/kb.bundle" ] || cp "$DATA/kb.bundle" "$BUNDLE_COPY";;
+      [ ! -f "$DATA/kb.bundle" ] || cp "$DATA/kb.bundle" "$BUNDLE_COPY"
+      [ ! -f "$DATA/kb.bundle.branch" ] || cp "$DATA/kb.bundle.branch" "$BUNDLE_COPY.branch";;
   esac;;
 esac""",
     "age": 'cat; exit "$AGE_RC"',
@@ -442,6 +443,8 @@ def test_backup_puts_the_kb_bundle_in_the_archive_and_removes_it(render, tmp_pat
     subjects = git(tmp_path / "restored.git", "log", "--all", "--format=%s").splitlines()
     assert sorted(subjects) == ["never pushed", "on a side branch", "pushed"]
     assert not (tmp_path / "data" / "kb.bundle").exists()
+    assert (tmp_path / "bundle.copy.branch").read_text() == "main\n"
+    assert not (tmp_path / "data" / "kb.bundle.branch").exists()
 
 
 # A file the agent puts at the bundle's name must not be archived as the KB: 0010-kb-history design D1.
@@ -451,13 +454,27 @@ def test_backup_without_a_kb_commit_makes_no_bundle(render, tmp_path, clone):
     if clone:
         kb_clone(tmp_path)
     (tmp_path / "data" / "kb.bundle").write_text("planted\n")
+    (tmp_path / "data" / "kb.bundle.branch").write_text("planted\n")
 
     code, log, _ = run_backup(render, tmp_path, box=KB_BOX)
 
     assert code == 0
     assert (tmp_path / "upload").exists()
     assert not (tmp_path / "bundle.copy").exists()
+    assert not (tmp_path / "bundle.copy.branch").exists()
     assert calls(log, "logger ") == []
+
+
+# An orphan branch has no commit, so the bundle has no such branch to clone: 0010-kb-history design D1.
+def test_backup_names_no_branch_for_a_head_with_no_commit(render, tmp_path):
+    kb = kb_clone(tmp_path, "noted")
+    git(kb, "checkout", "-q", "--orphan", "fresh")
+
+    code, _, _ = run_backup(render, tmp_path, box=KB_BOX)
+
+    assert code == 0
+    assert (tmp_path / "bundle.copy").exists()
+    assert not (tmp_path / "bundle.copy.branch").exists()
 
 
 def test_backup_removes_a_leftover_kb_bundle_lock(render, tmp_path):
