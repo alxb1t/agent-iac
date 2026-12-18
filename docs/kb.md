@@ -9,8 +9,15 @@ operator does section 1 once per box; the client does sections 2 and 3 on their 
 ```
 
 The box clones the KB once, at the first `make apply` with `kb:` set, and `apply` leaves the clone alone after.
-`make restore` and `make migrate` delete `/opt/data/kb` and clone it afresh from the remote: a file the agent wrote
-but never pushed is not restored from the archive.
+`make restore` and `make migrate` delete `/opt/data/kb`, rebuild it from the archive's bundle, `kb.bundle`, then fetch
+the remote, so a commit never pushed on the branch the box had checked out comes back. One on another branch does not
+come back as a branch, though the archive's bundle holds it. A file never committed is not restored. A plain `.zip`, or
+an archive with no bundle, clones from the remote.
+
+A restore from the bundle also brings back history the remote dropped since the archive, e.g. rewritten to remove a
+secret, and the box pushes it again at a turn's end. To get the remote's KB alone, send the agent no message after the
+restore, run `podman exec example rm -rf /opt/data/kb`, as the box user, then `make apply`, which clones it afresh. That
+also drops the commits never pushed.
 
 The box syncs the KB in the agent's turns, with two plugins:
 
@@ -48,8 +55,8 @@ back, and no later `apply` repairs it. A restore that fails loses the saved sett
    own machine. Once, in that clone, run `git config remote.origin.fetch 'refs/heads/*:refs/remotes/origin/*'`, which
    drops the `+` from the fetch rule so that the fetch itself refuses any rewrite, a cut-back included. Then run
    `git pull --ff-only` in it weekly. A rewritten history is refused, which is the alarm, and the clone still holds
-   the old history. A note pushed since the last pull can be lost, and the nightly archive holds
-   the KB's files without their history.
+   the old history. A note pushed since the last pull can be missing from that clone. Each nightly archive holds the
+   KB's history, under the bucket's lock: [RESTORE.md](../examples/box/RESTORE.md) gives the way back from a wiped KB.
 5. Run `sops secrets.sops.yaml` and add the private half as a block: a line `KB_DEPLOY_KEY: |`, then every line
    of `kb_deploy`, indented two spaces. Then delete `kb_deploy` and `kb_deploy.pub`.
 6. Add the repo's SSH URL to `box.yaml`: `kb: git@github.com:example/example-kb.git`. On a box that ran without

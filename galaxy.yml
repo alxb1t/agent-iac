@@ -1,7 +1,7 @@
 ---
 namespace: alxb1t
 name: agent_iac
-version: 0.5.4
+version: 0.5.5
 readme: README.md
 authors:
   - alxb1t
