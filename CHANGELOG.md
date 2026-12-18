@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-12-18
+
+Gate: local 0m56s · CI not read under mf-ship · 0.5.4: local 0m58s · CI not read under mf-ship
+
 ### Added
 
 - With `kb:`, the nightly backup puts `kb.bundle`, the KB's history, into the archive, which `hermes backup` leaves out, with `kb.bundle.branch`, the checked-out branch's name; a bundle that fails uploads nothing.
