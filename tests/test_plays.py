@@ -16,6 +16,7 @@ import jinja2
 import pytest
 import yaml
 
+from box_config import merged_config
 from conftest import ARCHIVES, OTHER_BOX_ARCHIVES, ROOT, jinja_env
 
 
@@ -269,6 +270,14 @@ def short_tmp():
     shutil.rmtree(path)
 
 
+def run_playbook(playbook, env, *extra):
+    """Run a playbook file on this machine under env; return ansible-playbook's exit code and its output."""
+    argv = [Path(sys.executable).parent / "ansible-playbook", "-i", "localhost,", "-c", "local"]
+    argv += ["-e", f"ansible_python_interpreter={sys.executable}", *extra, playbook]
+    done = subprocess.run(argv, env=env, capture_output=True, text=True, check=False)
+    return done.returncode, done.stdout + done.stderr
+
+
 def run_fetch(sample_vars, tmp_path, short_tmp, listing=ARCHIVES, identity=True, extra_vars=None):
     """Run fetch.yml on this machine against the stubs; return ansible-playbook's exit code, its output, the calls."""
     bin_dir, home, log = tmp_path / "bin", tmp_path / "home", tmp_path / "log"
@@ -287,11 +296,8 @@ def run_fetch(sample_vars, tmp_path, short_tmp, listing=ARCHIVES, identity=True,
     if identity:
         (tmp_path / "key.txt").write_text("AGE-SECRET-KEY-EXAMPLE\n")
         env["SOPS_AGE_KEY_FILE"] = str(tmp_path / "key.txt")
-    playbook = Path(sys.executable).parent / "ansible-playbook"
-    argv = [playbook, "-i", "localhost,", "-c", "local", "-e", f"ansible_python_interpreter={sys.executable}"]
-    argv += ["-e", f"@{tmp_path / 'vars.json'}", tmp_path / "fetch.yml"]
-    done = subprocess.run(argv, env=env, capture_output=True, text=True, check=False)
-    return done.returncode, done.stdout + done.stderr, log.read_text().splitlines()
+    code, out = run_playbook(tmp_path / "fetch.yml", env, "-e", f"@{tmp_path / 'vars.json'}")
+    return code, out, log.read_text().splitlines()
 
 
 def test_fetch_names_and_decrypts_the_newest_archive(sample_vars, tmp_path, short_tmp):
@@ -530,6 +536,88 @@ def test_restore_clones_the_kb_bundle_only_with_kb_and_never_from_a_plain_zip():
     for t in use["block"]:
         if "ansible.builtin.command" in t:
             assert t["ansible.builtin.command"]["cmd"].startswith("podman exec --user 10000 {{ box.name }} "), t["name"]
+
+
+BOX_TASKS = "roles/box/tasks/box.yml"
+MERGE, STAGE_MERGED = "Merge the deployment's config.yaml over the base", "Stage the merged config.yaml"
+
+
+def stages_the_file(when, item, own):
+    """Evaluate the file loop's `when` for one item, box_own_config at own, as Ansible would."""
+    env = jinja2.Environment(undefined=jinja2.StrictUndefined)
+    env.tests["file"] = os.path.isfile
+    return bool(env.compile_expression(when)(item={"path": item}, box_own_config=str(own)))
+
+
+# A config.yaml that is no mapping fails the apply with nothing of the blueprint staged: 0011-model-and-client design D1.
+def test_the_merge_runs_before_anything_of_the_blueprint_is_staged(tmp_path):
+    block = task(BOX_TASKS, "Stage the blueprint")
+    assert names(block["block"]) == [MERGE, "Stage the blueprint directories", "Stage the blueprint files", STAGE_MERGED]
+
+    env, scope = jinja_env(), {"role_path": str(ROOT / "roles" / "box"), "box_dir": str(tmp_path)}
+    base, own = (
+        Path(env.from_string(block["vars"][name]).render(scope)).resolve() for name in ("box_base_config", "box_own_config")
+    )
+    assert base == ROOT / "blueprints" / "base" / "config.yaml"
+    assert own == (tmp_path / "blueprint" / "config.yaml").resolve()
+
+    when = task(BOX_TASKS, "Stage the blueprint files")["when"]
+    (tmp_path / "config.yaml").write_text("model: {}\n")
+    assert not stages_the_file(when, "config.yaml", tmp_path / "config.yaml")
+    assert stages_the_file(when, "SOUL.md", tmp_path / "config.yaml")
+    assert stages_the_file(when, "config.yaml", tmp_path / "missing.yaml")
+
+    assert task(BOX_TASKS, MERGE)["when"] == task(BOX_TASKS, STAGE_MERGED)["when"] == "box_own_config is file"
+    assert task(BOX_TASKS, STAGE_MERGED)["ansible.builtin.copy"] == {
+        "content": "{{ box_staged_config }}",
+        "dest": "{{ box_config }}/{{ box.name }}/blueprint/config.yaml",
+        "owner": "{{ box_user }}",
+        "group": "{{ box_user }}",
+        "mode": "0600",
+    }
+
+
+def run_tasks(tmp_path, short_tmp, path, picked, play_vars):
+    """Run the named tasks of a task file here, `owner` and `group` dropped; return the exit code and the output.
+
+    The collection is this repository, linked into a scratch collections path.
+    """
+    collection = tmp_path / "collections" / "ansible_collections" / "alxb1t" / "agent_iac"
+    if not collection.exists():
+        collection.parent.mkdir(parents=True)
+        collection.symlink_to(ROOT)
+    steps = [dict(task(path, name)) for name in picked]
+    for step in steps:
+        if "ansible.builtin.copy" in step:
+            copy = step["ansible.builtin.copy"]
+            step["ansible.builtin.copy"] = {k: v for k, v in copy.items() if k not in ("owner", "group")}
+    play = [{"hosts": "localhost", "gather_facts": False, "vars": play_vars, "tasks": steps}]
+    (tmp_path / "tasks.yml").write_text(yaml.safe_dump(play, sort_keys=False))
+    env = {**os.environ, "HOME": str(short_tmp), "TMPDIR": str(short_tmp), "ANSIBLE_HOME": str(short_tmp / ".ansible")}
+    env.update(ANSIBLE_COLLECTIONS_PATH=str(tmp_path / "collections"), ANSIBLE_NOCOLOR="1", ANSIBLE_NOCOWS="1")
+    return run_playbook(tmp_path / "tasks.yml", env)
+
+
+def test_ansible_merges_a_deployments_config_with_the_collections_filter(tmp_path, short_tmp):
+    base, own = ROOT / "blueprints" / "base" / "config.yaml", tmp_path / "config.yaml"
+    staged = tmp_path / "example" / "blueprint" / "config.yaml"
+    staged.parent.mkdir(parents=True)
+    own.write_text("model:\n  default: example/model\n")
+    play_vars = {"box": {"name": "example"}, "box_config": str(tmp_path)}
+    play_vars |= {"box_base_config": str(base), "box_own_config": str(own)}
+
+    code, out = run_tasks(tmp_path, short_tmp, BOX_TASKS, [MERGE, STAGE_MERGED], play_vars)
+
+    assert code == 0, out
+    assert staged.read_text() == merged_config(base.read_text(), own.read_text(), str(own))
+    assert yaml.safe_load(staged.read_text())["model"] == {"provider": "openrouter", "default": "example/model"}
+    assert staged.stat().st_mode & 0o777 == 0o600
+
+    staged.unlink()
+    own.write_text("- model\n")
+    code, out = run_tasks(tmp_path, short_tmp, BOX_TASKS, [MERGE, STAGE_MERGED], play_vars)
+    assert code != 0 and f"{own} does not parse as a YAML mapping" in out
+    assert not staged.exists()
 
 
 TASKS = "roles/box/tasks"

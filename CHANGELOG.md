@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A deployment's `blueprint/config.yaml` is merged over the base instead of replacing it: a mapping key by key, a list or a plain value whole. So a file that names a model keeps the base's plugins and skills; one that is no mapping fails `apply`.
+
 ## [0.5.5] - 2026-12-18
 
 Gate: local 0m56s · CI not read under mf-ship · 0.5.4: local 0m58s · CI not read under mf-ship

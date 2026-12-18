@@ -29,12 +29,23 @@
   no_log: true
   notify: Restart the box
 
-# The deployment's blueprint first: filetree gives the first path precedence.
+# The deployment's blueprint first: filetree gives the first path precedence. Its config.yaml alone is merged over
+# the base's, first, so a file that is refused stages nothing: 0011-model-and-client design D1.
 - name: Stage the blueprint
   vars:
     box_blueprint: >-
       {{ query('community.general.filetree', box_dir ~ '/blueprint', role_path ~ '/../../blueprints/base') }}
+    box_base_config: "{{ role_path }}/../../blueprints/base/config.yaml"
+    box_own_config: "{{ box_dir }}/blueprint/config.yaml"
   block:
+    - name: Merge the deployment's config.yaml over the base
+      ansible.builtin.set_fact:
+        box_staged_config: >-
+          {{ lookup('ansible.builtin.file', box_base_config, rstrip=false)
+          | alxb1t.agent_iac.box_merged_config(
+          lookup('ansible.builtin.file', box_own_config, rstrip=false), box_own_config) }}
+      when: box_own_config is file
+
     - name: Stage the blueprint directories
       ansible.builtin.file:
         path: "{{ box_config }}/{{ box.name }}/blueprint/{{ item.path }}"
@@ -56,6 +67,16 @@
       loop: "{{ box_blueprint | selectattr('state', 'eq', 'file') }}"
       loop_control:
         label: "{{ item.path }}"
+      when: item.path != 'config.yaml' or box_own_config is not file
+
+    - name: Stage the merged config.yaml
+      ansible.builtin.copy:
+        content: "{{ box_staged_config }}"
+        dest: "{{ box_config }}/{{ box.name }}/blueprint/config.yaml"
+        owner: "{{ box_user }}"
+        group: "{{ box_user }}"
+        mode: "0600"
+      when: box_own_config is file
 
 - name: Install the blueprint sync script
   ansible.builtin.template:

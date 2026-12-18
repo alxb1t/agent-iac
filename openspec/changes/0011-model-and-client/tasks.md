@@ -4,23 +4,23 @@ The merge first, then the saved `model` block, then the client's script, then th
 
 ## Progress
 
-- [ ] 1 — the deployment's config merged over the base · moderate
+- [x] 1 — the deployment's config merged over the base · moderate
 - [ ] 2 — a saved model block kept through a blueprint change · hard
 - [ ] 3 — the client's script and its pinned plugin · hard
 - [ ] 4 — the example, the documents, the upgrade note and the version 0.5.6 · moderate
 
 ## 1 — the deployment's config merged over the base
 
-- [ ] 1.1 Write `merged_config` in the new `plugins/module_utils/box_config.py`, per [D1](design.md#d1), with its
+- [x] 1.1 Write `merged_config` in the new `plugins/module_utils/box_config.py`, per [D1](design.md#d1), with its
   [tests](design.md#tests) in the new `tests/test_box_config.py`.
   Verify: `uv run pytest -q tests/test_box_config.py` exits `0`.
-- [ ] 1.2 Add the filter `box_merged_config` in the new `plugins/filter/box_config.py`, and the merge in *Stage the
+- [x] 1.2 Add the filter `box_merged_config` in the new `plugins/filter/box_config.py`, and the merge in *Stage the
   blueprint* of `roles/box/tasks/box.yml`, per [D1](design.md#d1).
   Verify: `grep -q 'alxb1t.agent_iac.box_merged_config' roles/box/tasks/box.yml` exits `0`.
-- [ ] 1.3 Add [D1](design.md#d1)'s merge-order and `ansible-playbook` tests to `tests/test_plays.py`; in `AGENTS.md`
+- [x] 1.3 Add [D1](design.md#d1)'s merge-order and `ansible-playbook` tests to `tests/test_plays.py`; in `AGENTS.md`
   *The quality gate*, say its `ansible-playbook` tests skip in a sandbox, so only `make gate` outside one proves them.
   Verify: `uv run pytest -q tests/test_plays.py::test_ansible_merges_a_deployments_config_with_the_collections_filter` exits `0`.
-- [ ] 1.4 Change the first comment of `blueprints/base/config.yaml`, per [D5](design.md#d5).
+- [x] 1.4 Change the first comment of `blueprints/base/config.yaml`, per [D5](design.md#d5).
   Verify: `grep -q 'merged over' blueprints/base/config.yaml` exits `0`.
 
 ## 2 — a saved model block kept through a blueprint change
