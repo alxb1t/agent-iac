@@ -1,5 +1,6 @@
 """kb-shell: a note the shell writes in the KB is pushed with the turn, run against git-hook's real sync.py."""
 
+import ast
 import logging
 import subprocess
 import sys
@@ -31,7 +32,7 @@ def git(*args, cwd):
 
 @pytest.fixture
 def kb(tmp_path, monkeypatch):
-    """Return a KB clone with a bare remote, and the environment git-hook reads, in a process folder outside it."""
+    """Return a KB clone, its bare remote and the client's clone, in a process folder outside them."""
     for key, value in {
         "GIT_AUTHOR_NAME": "example",
         "GIT_AUTHOR_EMAIL": "example@example.invalid",
@@ -50,10 +51,12 @@ def kb(tmp_path, monkeypatch):
     git("add", "index.md", cwd=clone)
     git("commit", "-m", "start", cwd=clone)
     git("push", "-u", "origin", "main", cwd=clone)
+    client = tmp_path / "client"
+    git("clone", str(remote), str(client), cwd=tmp_path)
     elsewhere.mkdir()
     monkeypatch.chdir(elsewhere)
     monkeypatch.setenv("GIT_HOOK_ROOTS", str(clone))
-    return types.SimpleNamespace(clone=clone, remote=remote)
+    return types.SimpleNamespace(clone=clone, remote=remote, client=client)
 
 
 @pytest.fixture
@@ -66,19 +69,46 @@ def shell(monkeypatch):
     return load(monkeypatch, "hermes_plugins.kb_shell", KB_SHELL / "__init__.py")
 
 
-def turn(hooks, sync, write, tool="terminal"):
-    """Run one turn of `tool` through each of `hooks`, then git-hook's end of turn, which commits and pushes."""
-    call = {"tool_name": tool, "args": {"command": "echo"}, "session_id": SESSION}
+def turn(hooks, sync, write, tool="terminal", args=None, interrupted=False):
+    """Run one turn of `tool` through each of `hooks`, git-hook's end of turn before kb-shell's."""
+    call = {"tool_name": tool, "args": args or {"command": "echo"}, "session_id": SESSION}
+    others = [hook for hook in hooks if hook is not sync]
+    for hook in others:
+        hook.on_pre_llm_call(session_id=SESSION)
     for hook in hooks:
         hook.on_pre_tool_call(**call)
     write()
     for hook in hooks:
         hook.on_post_tool_call(**call, status="ok")
+    if interrupted:
+        return
     sync.on_post_llm_call(session_id=SESSION)
+    for hook in others:
+        hook.on_post_llm_call(session_id=SESSION)
 
 
 def pushed(kb):
     return set(git("ls-tree", "-r", "--name-only", "main", cwd=kb.remote).split())
+
+
+def client_writes(kb, name, text):
+    """Commit `name` in the client's clone and push it."""
+    git("pull", "--ff-only", cwd=kb.client)
+    (kb.client / name).write_text(text)
+    git("add", name, cwd=kb.client)
+    git("commit", "-m", f"client {name}", cwd=kb.client)
+    git("push", cwd=kb.client)
+
+
+def writes(kb, rel):
+    """Return a write of the box's note at `rel`, making its folder."""
+
+    def write():
+        path = kb.clone / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("a note\n")
+
+    return write
 
 
 def test_a_shell_write_with_no_path_is_pushed(kb, sync, shell):
@@ -182,5 +212,103 @@ def test_register_registers_the_hooks_plugin_yaml_provides(shell):
     registered = {}
     shell.register(types.SimpleNamespace(register_hook=lambda name, hook: registered.update({name: hook})))
     provided = yaml.safe_load((KB_SHELL / "plugin.yaml").read_text())["provides_hooks"]
-    assert registered == {"pre_tool_call": shell.on_pre_tool_call, "post_tool_call": shell.on_post_tool_call}
+    assert registered == {
+        "pre_tool_call": shell.on_pre_tool_call,
+        "post_tool_call": shell.on_post_tool_call,
+        "pre_llm_call": shell.on_pre_llm_call,
+        "post_llm_call": shell.on_post_llm_call,
+    }
     assert sorted(registered) == sorted(provided)
+
+
+def test_every_name_is_in_the_pinned_sync(sync, shell):
+    assert [name for name in shell.NAMES if not hasattr(sync, name)] == []
+    used = {
+        node.attr
+        for node in ast.walk(ast.parse((KB_SHELL / "__init__.py").read_text()))
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "module"
+    }
+    assert used and used <= set(shell.NAMES)
+
+
+def test_a_missing_name_does_nothing(kb, sync, shell, monkeypatch, caplog):
+    calls = spy(monkeypatch, sync)
+    monkeypatch.delattr(sync, "pull_if_clean")
+    caplog.set_level(logging.INFO, logger="plugins.kb_shell")
+    for _ in range(2):
+        turn([shell], sync, lambda: None)
+        turn([shell], sync, lambda: None, tool="write_file", args={"path": str(kb.clone / "note.md")})
+    assert calls == []
+    assert [r.getMessage() for r in caplog.records] == ["kb-shell: git-hook lacks pull_if_clean; doing nothing"]
+
+
+def test_a_lookup_that_failed_once_is_tried_again(kb, sync, shell, monkeypatch, caplog):
+    run, missed = sync._git, []
+
+    def slow_once(args, cwd, timeout, extra_env=None):
+        if args == ["rev-parse", "--show-toplevel"] and not missed:
+            missed.append(cwd)
+            raise subprocess.TimeoutExpired(args, timeout)
+        return run(args, cwd, timeout, extra_env)
+
+    monkeypatch.setattr(sync, "_git", slow_once)
+    caplog.set_level(logging.INFO, logger="plugins.kb_shell")
+    assert sync.git_root(str(kb.clone)) is None
+    assert sync.git_root(str(kb.clone)) is None
+    turn([sync, shell], sync, writes(kb, "note.md"))
+    assert "note.md" in pushed(kb)
+    assert [r.getMessage() for r in caplog.records] == [
+        f"kb-shell: git-hook held no repository for {kb.clone}; asking again"
+    ]
+
+
+@pytest.mark.parametrize(
+    "tool, args",
+    [("write_file", {"path": "{}"}), ("patch", {"patch": "*** Begin Patch\n*** Add File: {}\n+a note\n*** End Patch"})],
+)
+def test_a_write_after_the_remote_moved_is_pushed(kb, sync, shell, tool, args):
+    client_writes(kb, "client.md", "from the client\n")
+    args = {key: value.format(kb.clone / "note.md") for key, value in args.items()}
+    turn([sync, shell], sync, writes(kb, "note.md"), tool=tool, args=args)
+    assert {"client.md", "note.md"} <= pushed(kb)
+
+
+def test_a_write_into_a_new_folder_pulls_first(kb, sync, shell):
+    client_writes(kb, "client.md", "from the client\n")
+    args = {"path": str(kb.clone / "new" / "folder" / "note.md")}
+    turn([sync, shell], sync, writes(kb, "new/folder/note.md"), tool="write_file", args=args)
+    assert {"client.md", "new/folder/note.md"} <= pushed(kb)
+
+
+def test_git_hook_alone_leaves_that_write_behind(kb, sync):
+    client_writes(kb, "client.md", "from the client\n")
+    args = {"path": str(kb.clone / "note.md")}
+    turn([sync], sync, writes(kb, "note.md"), tool="write_file", args=args)
+    assert "note.md" not in pushed(kb)
+    git("fetch", cwd=kb.clone)
+    assert git("rev-list", "--left-right", "--count", "HEAD...@{u}", cwd=kb.clone).split() == ["1", "1"]
+
+
+def looks_twice(kb, sync, shell, **first):
+    """Return whether the client's note is there at a read before the client pushes it and at a later turn's read."""
+    seen = []
+    read = {"tool": "read_file", "args": {"path": str(kb.clone / "index.md")}}
+
+    def look():
+        seen.append((kb.clone / "client.md").exists())
+
+    turn([sync, shell], sync, look, **read, **first)
+    marked = set(sync._pulled)
+    client_writes(kb, "client.md", "from the client\n")
+    turn([sync, shell], sync, look, **read)
+    return seen, marked
+
+
+def test_a_later_turn_sees_the_clients_edit(kb, sync, shell):
+    assert looks_twice(kb, sync, shell) == ([False, True], set())
+
+
+def test_a_turn_after_an_interrupted_one_pulls(kb, sync, shell):
+    seen, marked = looks_twice(kb, sync, shell, interrupted=True)
+    assert seen == [False, True]
+    assert [session for session, _repo in marked] == [SESSION]

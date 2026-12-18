@@ -4,23 +4,23 @@ The pull, the merge, the stop, then the words and the version.
 
 ## Progress
 
-- [ ] 1 — the pull once a turn, before a write too, and the lookup tried again · moderate
+- [x] 1 — the pull once a turn, before a write too, and the lookup tried again · moderate
 - [ ] 2 — the turn's end: what is ahead is merged and pushed, both versions kept · hard
 - [ ] 3 — the stop's drain time · moderate
 - [ ] 4 — the words, the documents, the upgrade note and the version 0.5.4 · moderate
 
 ## 1 — the pull once a turn, before a write too, and the lookup tried again
 
-- [ ] 1.1 Per [D2](design.md#d2), give `blueprints/base/plugins/kb-shell/__init__.py` `NAMES` and the missing-name
+- [x] 1.1 Per [D2](design.md#d2), give `blueprints/base/plugins/kb-shell/__init__.py` `NAMES` and the missing-name
   check. In `tests/test_kb_shell.py` add `test_every_name_is_in_the_pinned_sync` and `test_a_missing_name_does_nothing`.
   Verify: `uv run pytest -q tests/test_kb_shell.py::test_every_name_is_in_the_pinned_sync tests/test_kb_shell.py::test_a_missing_name_does_nothing` exits `0`.
-- [ ] 1.2 Per [D3](design.md#d3), drop the remembered miss in `kb-shell/__init__.py`. Add
+- [x] 1.2 Per [D3](design.md#d3), drop the remembered miss in `kb-shell/__init__.py`. Add
   `test_a_lookup_that_failed_once_is_tried_again`: the first `rev-parse` times out, and the next turn's note is pushed.
   Verify: `uv run pytest -q tests/test_kb_shell.py::test_a_lookup_that_failed_once_is_tried_again` exits `0`.
-- [ ] 1.3 Per [D4](design.md#d4), pull before a write in `kb-shell/__init__.py`, with the client clone and `args` of
+- [x] 1.3 Per [D4](design.md#d4), pull before a write in `kb-shell/__init__.py`, with the client clone and `args` of
   [Tests](design.md#tests). Add `test_a_write_after_the_remote_moved_is_pushed`, `test_a_write_into_a_new_folder_pulls_first` and `test_git_hook_alone_leaves_that_write_behind`.
   Verify: `uv run pytest -q tests/test_kb_shell.py::test_a_write_after_the_remote_moved_is_pushed tests/test_kb_shell.py::test_a_write_into_a_new_folder_pulls_first tests/test_kb_shell.py::test_git_hook_alone_leaves_that_write_behind` exits `0`.
-- [ ] 1.4 Per [D4](design.md#d4) and [D1](design.md#d1), register `pre_llm_call` and `post_llm_call` in `kb-shell`'s `__init__.py` and `plugin.yaml`, and update `test_register_registers_the_hooks_plugin_yaml_provides`.
+- [x] 1.4 Per [D4](design.md#d4) and [D1](design.md#d1), register `pre_llm_call` and `post_llm_call` in `kb-shell`'s `__init__.py` and `plugin.yaml`, and update `test_register_registers_the_hooks_plugin_yaml_provides`.
   Add `test_a_later_turn_sees_the_clients_edit` and `test_a_turn_after_an_interrupted_one_pulls`.
   Verify: `uv run pytest -q tests/test_kb_shell.py::test_a_later_turn_sees_the_clients_edit tests/test_kb_shell.py::test_a_turn_after_an_interrupted_one_pulls` exits `0`.
 
