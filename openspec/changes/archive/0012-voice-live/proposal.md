@@ -1,5 +1,6 @@
 ---
 bump: patch
+version: v0.5.7
 ---
 
 # Voice live

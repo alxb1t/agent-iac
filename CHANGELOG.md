@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.7] - 2026-12-19
+
+Gate: local 1m15s · CI not read under mf-ship · 0.5.6: local 1m15s · CI not read under mf-ship
+
 ### Added
 
 - The base `config.yaml` turns on the GPT-Live voice call on the ChatGPT sign-in, so a call needs no API key or credits.
