@@ -9,3 +9,8 @@ plugins:
 skills:
   external_dirs:
     - /opt/hermes/optional-skills/research/llm-wiki
+# A voice call in Hermes Desktop runs on the ChatGPT sign-in only.
+voice:
+  voice_chat_mode: gpt-live
+  gpt_live:
+    auth: subscription
