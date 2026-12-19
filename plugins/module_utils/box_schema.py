@@ -14,15 +14,7 @@ RUNTIMES_DIR = Path(__file__).resolve().parents[2] / "runtimes"
 BOX_KEYS = ("name", "target", "runtime", "version", "backup")
 BOX_OPTIONAL_KEYS = ("kb",)
 MANIFEST_KEYS = (
-    "image",
-    "state",
-    "env",
-    "optional_env",
-    "blueprint_mount",
-    "environment",
-    "ports",
-    "backup",
-    "restore",
+    "image", "state", "env", "optional_env", "blueprint_mount", "environment", "ports", "backup", "restore"
 )
 HOST_SECRETS = ("TAILSCALE_AUTH_KEY", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY")
 KB_SECRET = "KB_DEPLOY_KEY"
