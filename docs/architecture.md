@@ -58,8 +58,8 @@ The container's libc is not a boundary. The host is.
 
 This section decides what an agent declares to the box, and nothing more.
 
-A **runtime** is declared by a manifest of eight fields:
-`image · state · env · blueprint_mount · environment · ports · backup · restore`. The image tag comes from
+A **runtime** is declared by a manifest of nine fields:
+`image · state · env · optional_env · blueprint_mount · environment · ports · backup · restore`. The image tag comes from
 `box.yaml`'s `version`. `environment` holds fixed variables that are not secret; `ports` are published on the host's
 tailnet address only. `backup` and `restore` are the runtime's own command lines, each holding `{archive}` once.
 Of the agent's own config, agent-iac reads `config.yaml`, to merge it and to keep its saved `model` block: see
@@ -78,6 +78,8 @@ env:                                           # the secret names the runtime re
   - HERMES_DASHBOARD_BASIC_AUTH_USERNAME       # the dashboard login, required on every Hermes box
   - HERMES_DASHBOARD_BASIC_AUTH_PASSWORD_HASH
   - HERMES_DASHBOARD_BASIC_AUTH_SECRET
+optional_env:                                  # secret names a deployment may set; none is required
+  - VOICE_TOOLS_OPENAI_KEY                     # an OpenAI API key, read for audio
 blueprint_mount: /opt/data                     # where the blueprint's files are copied before start
 environment:                                   # fixed variables, set on the container
   HERMES_DASHBOARD: "1"

@@ -79,8 +79,10 @@ def test_cron_line_ends_with_a_newline(render):
 
 def test_env_file_holds_the_manifest_env_and_nothing_else(render, sample_vars):
     secrets = sample_vars["box_secrets"]
-    expected = [f"{n}={secrets[n]}" for n in sample_vars["manifest"]["env"]]
-    assert render("env.j2").splitlines() == expected
+    expected = "".join(f"{n}={secrets[n]}\n" for n in sample_vars["manifest"]["env"])
+    assert render("env.j2") == expected
+    more = {**secrets, "VOICE_TOOLS_OPENAI_KEY": "example-voice-key", "EXAMPLE_UNLISTED_KEY": "example-unlisted"}
+    assert render("env.j2", box_secrets=more) == expected + "VOICE_TOOLS_OPENAI_KEY=example-voice-key\n"
 
 
 def test_rclone_env_quotes_a_secret_for_the_shell(render, sample_vars):

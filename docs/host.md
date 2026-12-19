@@ -79,7 +79,7 @@ From a machine on the same network, `ssh <user>@<hostname>.local` reaches it.
 The operator sends the holder the auth key of section 1 and their SSH public key. In an SSH session on the Pi, run:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/alxb1t/agent-iac/v0.5.7/contrib/bootstrap-pi.sh | sudo sh -s -- "<operator ssh public key>"
+curl -fsSL https://raw.githubusercontent.com/alxb1t/agent-iac/v0.5.8/contrib/bootstrap-pi.sh | sudo sh -s -- "<operator ssh public key>"
 ```
 
 The Pi needs a network with a working DNS and IPv4 to the internet. When an apt step fails, the script tries it once
@@ -120,11 +120,29 @@ That tailnet name is the `target` in `box.yaml`. The host exists; the holder is 
 
    The login stays through `apply`: the saved `model` block is kept unless the blueprint's own `model` block changed.
    Taking a login's provider out of that block reads as a change and puts the base's provider back.
-5. The base turns on a voice call in Hermes Desktop, the `gpt-live` engine, on the ChatGPT sign-in alone: the
-   `openai-codex` login of step 4. Without that sign-in the call is refused, never billed elsewhere. That holds while the
-   box's `config.yaml` keeps the base's `voice` block, which a save from a stale dashboard page can drop: see
-   [knowledge base](kb.md). The call was read on Hermes `v1.0.7`; what an older `version` in `box.yaml` makes of the
-   setting is not known. For the old loop of transcription, turn and speech, a deployment sets
+5. The base turns on a voice call in Hermes Desktop, the `gpt-live` engine, with `auth: auto`. The call tries the
+   ChatGPT sign-in first, the `openai-codex` login of step 4, then an OpenAI API key when one is set, then a Nous
+   account with paid access when one is signed in, billed from its credits.
+   - The sign-in's call needs a paid ChatGPT plan by OpenAI's list, Plus, Pro, Business, Edu or Enterprise, not Free or
+     Go, as read on 2026-12-19. The sign-in's route is undocumented and may stop.
+   - OpenAI bills the key's call, about $0.05 a minute, plus the model's turns, as read on 2026-12-19.
+   - To set the key, add `VOICE_TOOLS_OPENAI_KEY` to the deployment's `secrets.sops.yaml`, then run `make apply`.
+   - With no paid plan, no key and no Nous account with paid access, the call is refused, never billed elsewhere.
+   - From the first `apply` on `0.5.8`, a call refused on the sign-in is billed to a Nous account with paid access the
+     box has signed in, or to any OpenAI key it holds. That is the `VOICE_TOOLS_OPENAI_KEY`, or one saved for the
+     `openai-api` provider, even when it was set up for model turns, not for voice. A deployment that wants the refusal
+     back sets `voice.gpt_live.auth: subscription` in its `blueprint/config.yaml`. That names nested keys, not a line to
+     paste: pasted as one line it is a new key, `auth: auto` stays, and `apply` says nothing. Write it as:
+
+     ```yaml
+     voice:
+       gpt_live:
+         auth: subscription
+     ```
+
+   That order holds while the box's `config.yaml` keeps the base's `voice` block, which a save from a stale dashboard
+   page can drop: see [knowledge base](kb.md). The call was read on Hermes `v1.0.7`; what an older `version` in
+   `box.yaml` makes of the setting is not known. For the old loop of transcription, turn and speech, a deployment sets
    `voice.voice_chat_mode: chained` in its `blueprint/config.yaml`.
 
 ## 7 — Migrating a hand-installed Hermes

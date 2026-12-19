@@ -64,5 +64,12 @@ if [ -e "$plugins" ]; then
 else
   echo '["obsidian-git"]' >"$plugins"
 fi
+# Obsidian writes `{}` at its first open, which holds no setting of the client's.
+app=$vault/.obsidian/app.json
+if [ -e "$app" ] && [ "$(tr -d '[:space:]' <"$app")" != '{}' ]; then
+  echo "left $app as it is; under Files and links, set Default location for new notes to In the folder specified below, Folder to create new notes in to $repo, and Default location for new attachments to Same folder as current file"
+else
+  printf '{"newFileLocation": "folder", "newFileFolderPath": "%s", "attachmentFolderPath": "./"}\n' "$repo" >"$app"
+fi
 
 echo "open $vault as a vault in Obsidian, and trust it when Obsidian asks"
