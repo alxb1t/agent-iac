@@ -4,22 +4,22 @@ The optional secret, then the client's script, then the base's voice setting wit
 
 ## Progress
 
-- [ ] 1 — the optional secret in the manifest and the env file · moderate
+- [x] 1 — the optional secret in the manifest and the env file · moderate
 - [ ] 2 — the vault's app.json and its tests · moderate
 - [ ] 3 — the base's voice auth, the documents, the upgrade note, card 0012·R1 and the version 0.5.8 · moderate
 
 ## 1 — the optional secret in the manifest and the env file
 
-- [ ] 1.1 Add `optional_env` to `plugins/module_utils/box_schema.py` per [D3](design.md#d3).
+- [x] 1.1 Add `optional_env` to `plugins/module_utils/box_schema.py` per [D3](design.md#d3).
   Verify: `grep -q 'optional_env' plugins/module_utils/box_schema.py` exits `0`.
-- [ ] 1.2 Set `optional_env: [VOICE_TOOLS_OPENAI_KEY]` after `env` in `runtimes/hermes.yaml`, per [D5](design.md#d5).
+- [x] 1.2 Set `optional_env: [VOICE_TOOLS_OPENAI_KEY]` after `env` in `runtimes/hermes.yaml`, per [D5](design.md#d5).
   Verify: `grep -q 'VOICE_TOOLS_OPENAI_KEY' runtimes/hermes.yaml` exits `0`.
-- [ ] 1.3 In `tests/test_box_schema.py`, add the tests the [Tests](design.md#tests) table names, and assert the
+- [x] 1.3 In `tests/test_box_schema.py`, add the tests the [Tests](design.md#tests) table names, and assert the
   Hermes `optional_env` in `test_hermes_manifest_is_valid`.
   Verify: `uv run pytest -q tests/test_box_schema.py::test_a_name_in_both_env_lists_is_refused` exits `0`, and `uv run pytest -q tests/test_box_schema.py` exits `0`.
-- [ ] 1.4 Write the optional names in `roles/box/templates/env.j2` per [D4](design.md#d4).
+- [x] 1.4 Write the optional names in `roles/box/templates/env.j2` per [D4](design.md#d4).
   Verify: `grep -q 'manifest.optional_env' roles/box/templates/env.j2` exits `0`.
-- [ ] 1.5 In `test_env_file_holds_the_manifest_env_and_nothing_else` of `tests/test_templates.py`, compare the whole
+- [x] 1.5 In `test_env_file_holds_the_manifest_env_and_nothing_else` of `tests/test_templates.py`, compare the whole
   file without the key, then with the Hermes key of [D3](design.md#d3) and an unlisted secret: the key's line comes last.
   Verify: `grep -q 'VOICE_TOOLS_OPENAI_KEY' tests/test_templates.py` exits `0`, and `uv run pytest -q tests/test_templates.py` exits `0`.
 

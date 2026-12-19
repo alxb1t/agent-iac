@@ -92,6 +92,7 @@ def test_hermes_manifest_is_valid(hermes):
         "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD_HASH",
         "HERMES_DASHBOARD_BASIC_AUTH_SECRET",
     ]
+    assert hermes["optional_env"] == ["VOICE_TOOLS_OPENAI_KEY"]
     assert hermes["ports"] == [9119]
     assert hermes["backup"] == ["hermes", "backup", "-o", "{archive}"]
     assert hermes["restore"] == ["hermes", "import", "--force", "{archive}"]
@@ -142,6 +143,27 @@ def test_malformed_ports_are_refused(hermes, ports):
     assert validate_manifest({**hermes, "ports": ports}) == [
         "manifest: ports must be a list of TCP ports from 1 to 65535"
     ]
+
+
+@pytest.mark.parametrize(
+    "names", ["VOICE_TOOLS_OPENAI_KEY", ["voice_key"], ["VOICE_TOOLS_OPENAI_KEY", 3], {"VOICE_KEY": "v"}, 3]
+)
+def test_a_malformed_optional_env_is_refused(hermes, names):
+    assert validate_manifest({**hermes, "optional_env": names}) == [
+        "manifest: optional_env must be a list of environment variable names"
+    ]
+
+
+def test_a_name_in_both_env_lists_is_refused(hermes):
+    manifest = {**hermes, "optional_env": ["VOICE_TOOLS_OPENAI_KEY", "OPENROUTER_API_KEY"]}
+    assert validate_manifest(manifest) == ["manifest: optional_env names OPENROUTER_API_KEY, which env lists"]
+    # A malformed env is named alone: the lists are compared only when each is one.
+    assert validate_manifest({**hermes, "env": 3}) == ["manifest: env must be a list of environment variable names"]
+
+
+def test_an_optional_secret_is_not_required(hermes, sample_vars):
+    manifest = {**hermes, "optional_env": ["EXAMPLE_OPTIONAL_KEY"]}
+    assert missing_secrets(sample_vars["box_secrets"], manifest, VALID_BOX) == []
 
 
 def test_empty_environment_and_ports_are_accepted(hermes):

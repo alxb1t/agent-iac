@@ -13,7 +13,17 @@ RUNTIMES_DIR = Path(__file__).resolve().parents[2] / "runtimes"
 
 BOX_KEYS = ("name", "target", "runtime", "version", "backup")
 BOX_OPTIONAL_KEYS = ("kb",)
-MANIFEST_KEYS = ("image", "state", "env", "blueprint_mount", "environment", "ports", "backup", "restore")
+MANIFEST_KEYS = (
+    "image",
+    "state",
+    "env",
+    "optional_env",
+    "blueprint_mount",
+    "environment",
+    "ports",
+    "backup",
+    "restore",
+)
 HOST_SECRETS = ("TAILSCALE_AUTH_KEY", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY")
 KB_SECRET = "KB_DEPLOY_KEY"
 
@@ -94,6 +104,10 @@ def _is_port(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 65535
 
 
+def _is_env_names(value: object) -> bool:
+    return isinstance(value, list) and all(isinstance(n, str) and ENV_NAME.match(n) for n in value)
+
+
 def validate_manifest(manifest: object) -> list[str]:
     """Return every error in a parsed runtime manifest; an empty list means it is valid."""
     errors = _key_errors(manifest, MANIFEST_KEYS, "manifest")
@@ -108,10 +122,12 @@ def validate_manifest(manifest: object) -> list[str]:
         state = manifest["state"]
         if not (isinstance(state, list) and state and all(_is_abs_path(p) for p in state)):
             errors.append("manifest: state must be a non-empty list of absolute paths")
-    if "env" in manifest:
-        env = manifest["env"]
-        if not (isinstance(env, list) and all(isinstance(n, str) and ENV_NAME.match(n) for n in env)):
-            errors.append("manifest: env must be a list of environment variable names")
+    for key in ("env", "optional_env"):
+        if key in manifest and not _is_env_names(manifest[key]):
+            errors.append(f"manifest: {key} must be a list of environment variable names")
+    env, optional = manifest.get("env"), manifest.get("optional_env")
+    if _is_env_names(env) and _is_env_names(optional):
+        errors += [f"manifest: optional_env names {n}, which env lists" for n in optional if n in env]
     if "blueprint_mount" in manifest and not _is_abs_path(manifest["blueprint_mount"]):
         errors.append("manifest: blueprint_mount must be an absolute path")
     if "environment" in manifest:
