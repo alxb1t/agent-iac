@@ -24,7 +24,9 @@ def _merge(base: dict, own: dict) -> dict:
     merged = dict(base)
     for key, value in own.items():
         under = merged.get(key)
-        merged[key] = _merge(under, value) if isinstance(under, dict) and isinstance(value, dict) else value
+        if isinstance(under, dict) and value is None:
+            continue  # why: a key left with no value must not take the base's mapping out
+        merged[key] =_merge(under, value) if isinstance(under, dict) and isinstance(value, dict) else value
     return merged
 
 
@@ -35,7 +37,8 @@ def _dump(value: dict) -> str:
 def merged_config(base: str, own: str, where: str) -> str:
     """Return the deployment's config.yaml merged over the base: a mapping key by key, any other value whole.
 
-    e.g. "a: {b: 1, c: 2}" under "a: {c: 3}" → a.b 1, a.c 3
+    An empty value over a mapping of the base keeps that mapping.
+    e.g."a: {b: 1, c: 2}" under "a: {c: 3}" → a.b 1, a.c 3
     """
     mine = _mapping(own)
     if mine is None:

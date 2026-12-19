@@ -33,6 +33,9 @@ def test_a_deployments_mapping_is_merged_key_by_key():
     }
     # The keys keep their order, in block style, as UTF-8 text.
     assert merged_config("b:\n  d: 1\n", "a: é\nb:\n  c: [2]\n", WHERE) == "b:\n  d: 1\n  c:\n  - 2\na: é\n"
+    # A key left with no value keeps the base's mapping, at any depth: a base key is not taken out.
+    assert merged("model:\nskills:\n") == yaml.safe_load(BASE)
+    assert yaml.safe_load(merged_config("a: {b: {c: 1}}\n", "a:\n  b:\n", WHERE)) == {"a": {"b": {"c": 1}}}
 
 
 def test_a_list_or_a_plain_value_replaces_the_bases_whole():

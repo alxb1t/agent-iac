@@ -172,7 +172,8 @@ This section decides what lives in which repo, and how knowledge reaches the cli
 - The collection ships `blueprints/base/`. The role copies the base first, then the deployment's `blueprint/`
   over it, a file whole, except `config.yaml`.
 - The deployment's `config.yaml` is merged over the base's on the machine running `make`: a mapping key by key, a list
-  or a plain value whole. So a base key can be given another value, not taken out.
+  or a plain value whole, save that a key left with no value keeps the base's mapping under it. So a base key can be
+  given another value, not taken out.
 - The model is named in the `model` block of the deployment's `blueprint/config.yaml`.
 - The sync compares the blueprint's `config.yaml` with `.config.yaml.blueprint`, the copy it wrote last, kept in the
   volume; every other file is compared with the live file. A setting the agent saves in `config.yaml` stays until

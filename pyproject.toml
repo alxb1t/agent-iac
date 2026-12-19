@@ -1,7 +1,7 @@
 # The gate's Python tools; the collection itself is galaxy.yml.
 [project]
 name = "agent-iac"
-version = "0.5.6"
+version = "0.5.7"
 requires-python = ">=3.12"
 
 [dependency-groups]
