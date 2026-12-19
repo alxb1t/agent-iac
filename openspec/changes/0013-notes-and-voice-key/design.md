@@ -95,6 +95,8 @@ The step never says the sign-in's call works: it was not run on a paid plan. Its
 
 `docs/architecture.md` says nine fields, lists `optional_env` after `env`, and its `runtimes/hermes.yaml` sample holds it with a comment. `AGENTS.md`'s vocabulary says a nine-field manifest.
 
+Fix note (2026-12-19, S3): the step also shows the opt-out as nested keys, since the dotted text pasted as one line is a new key that changes nothing.
+
 ### D8
 
 The paragraph says:
@@ -105,6 +107,8 @@ The paragraph says:
 - reload a dashboard page left open through that `apply`: a save from it can write the old file back, and no later `apply` repairs it;
 - a key put by hand in the volume's `.env` goes into `secrets.sops.yaml` as `VOICE_TOOLS_OPENAI_KEY`, and its line is then taken out of that `.env` by hand, or each archive keeps carrying it;
 - Hermes `v1.0.7`'s order was read, not run, and the sign-in's call on a paid plan was not run.
+
+Fix note (2026-12-19, S3): the paragraph also says the opt-out is written as nested keys, not as one dotted line.
 
 ### D9
 

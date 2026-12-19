@@ -131,7 +131,14 @@ That tailnet name is the `target` in `box.yaml`. The host exists; the holder is 
    - From the first `apply` on `0.5.8`, a call refused on the sign-in is billed to a Nous account with paid access the
      box has signed in, or to any OpenAI key it holds. That is the `VOICE_TOOLS_OPENAI_KEY`, or one saved for the
      `openai-api` provider, even when it was set up for model turns, not for voice. A deployment that wants the refusal
-     back sets `voice.gpt_live.auth: subscription` in its `blueprint/config.yaml`.
+     back sets `voice.gpt_live.auth: subscription` in its `blueprint/config.yaml`. That names nested keys, not a line to
+     paste: pasted as one line it is a new key, `auth: auto` stays, and `apply` says nothing. Write it as:
+
+     ```yaml
+     voice:
+       gpt_live:
+         auth: subscription
+     ```
 
    That order holds while the box's `config.yaml` keeps the base's `voice` block, which a save from a stale dashboard
    page can drop: see [knowledge base](kb.md). The call was read on Hermes `v1.0.7`; what an older `version` in
