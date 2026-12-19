@@ -27,6 +27,10 @@ APPS = "\napps=/Applications\n"
 # The KB and the vault as the script is given them, from the folder it runs in.
 KB, VAULT = "example-kb.git", "mac/vault"
 DATA = {"basePath": "example-kb", "autoPullInterval": 1, "autoSaveInterval": 5}
+APP = {"newFileLocation": "folder", "newFileFolderPath": "example-kb", "attachmentFolderPath": "./"}
+# The two halves of the guard that leaves an app.json as it is.
+APP_THERE = '[ -e "$app" ] && '
+APP_SET = """[ "$(tr -d '[:space:]' <"$app")" != '{}' ]"""
 # Writes the stand-in of the URL's file where `-o` says, e.g. `-o /tmp/x/main.js <release>/main.js`.
 CURL = """printf '%s\\n' "$*" >>"$CALLS"
 while [ $# -gt 1 ]; do
@@ -71,7 +75,7 @@ def mac(tmp_path):
     for tool in ("git", "shasum"):
         stub(bin_dir, tool, f'exec {shutil.which(tool)} "$@"')
     # The system's own, whatever stands before them on the caller's `PATH`.
-    for tool in ("mktemp", "mkdir", "cp", "rm"):
+    for tool in ("mktemp", "mkdir", "cp", "rm", "tr"):
         stub(bin_dir, tool, f'exec {shutil.which(tool, path=os.defpath)} "$@"')
     env = {**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
     identity = ["-c", "user.name=example", "-c", "user.email=example@example.invalid"]
@@ -137,6 +141,7 @@ def test_the_script_lays_out_the_vault(mac):
     assert {p.name: p.read_bytes() for p in plugin.iterdir() if p.name != "data.json"} == STAND_INS
     assert json.loads((plugin / "data.json").read_text()) == DATA
     assert json.loads((vault / ".obsidian" / "community-plugins.json").read_text()) == ["obsidian-git"]
+    assert json.loads((vault / ".obsidian" / "app.json").read_text()) == APP
     assert done.stdout.splitlines()[-1] == f"open {vault} as a vault in Obsidian, and trust it when Obsidian asks"
     assert "left" not in done.stdout
     # Each file comes from the release into a folder of the script's own, gone when it ends.
@@ -242,6 +247,8 @@ def test_a_second_run_leaves_the_clients_settings(mac):
     (vault / "example-kb" / "note.md").write_text("the client's note\n")
     (plugin / "data.json").write_text('{"basePath": "example-kb", "autoPullInterval": 10}\n')
     enabled.write_text('["obsidian-git", "example"]\n')
+    app = vault / ".obsidian" / "app.json"
+    app.write_text('{"newFileLocation": "current"}\n')
     (plugin / "main.js").write_text("an update\n")
     before = tree(vault)
 
@@ -259,9 +266,42 @@ def test_a_second_run_leaves_the_clients_settings(mac):
         assert words in again.stdout
         assert words not in first.stdout
     assert f"left the clone {VAULT}/example-kb as it is" in again.stdout
+    app_line = (
+        f"left {VAULT}/.obsidian/app.json as it is; under Files and links, set Default location for new notes to "
+        "In the folder specified below, Folder to create new notes in to example-kb, "
+        "and Default location for new attachments to Same folder as current file"
+    )
+    assert app_line in again.stdout.splitlines()
+    assert "app.json" not in first.stdout
 
     assert run(mac, KB, VAULT, edit=without('[ -e "$vault/$repo/.git" ]', "false")).returncode != 0
     assert run(mac, KB, VAULT, edit=without('[ -e "$plugin/data.json" ]', "false")).returncode == 0
     assert json.loads((plugin / "data.json").read_text()) == DATA
     assert run(mac, KB, VAULT, edit=without('[ -e "$plugins" ]', "false")).returncode == 0
     assert json.loads(enabled.read_text()) == ["obsidian-git"]
+    assert run(mac, KB, VAULT, edit=without(APP_THERE + APP_SET, "false")).returncode == 0
+    assert json.loads(app.read_text()) == APP
+
+    # An empty file is not `{}`, and is left.
+    app.write_text("")
+    assert run(mac, KB, VAULT).returncode == 0
+    assert app.read_text() == ""
+    # With no file, the guard without its first half leaves what is not there.
+    app.unlink()
+    assert run(mac, KB, VAULT, edit=without(APP_THERE, "")).returncode == 0
+    assert not app.exists()
+
+
+@pytest.mark.parametrize("held", ["{}", " {\n\t}\n"])
+def test_an_app_json_that_holds_no_setting_is_written_over(mac, held):
+    app = mac.root / "vault" / ".obsidian" / "app.json"
+    app.parent.mkdir(parents=True)
+    app.write_text(held)
+    done = run(mac, KB, VAULT)
+    assert done.returncode == 0, done.stderr
+    assert json.loads(app.read_text()) == APP
+    assert "app.json" not in done.stdout
+
+    app.write_text(held)
+    assert run(mac, KB, VAULT, edit=without(f" && {APP_SET}", "")).returncode == 0
+    assert app.read_text() == held

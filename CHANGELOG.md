@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A runtime manifest takes `optional_env`: the env file holds each of its names the secrets hold, and none is required. Hermes lists `VOICE_TOOLS_OPENAI_KEY`, so a deployment may set a voice key.
+- `contrib/setup-obsidian.sh` writes the vault's `app.json`, so a new note goes in the KB clone and an attachment beside its note. A client's own `app.json` is left.
 
 ## [0.5.7] - 2026-12-19
 

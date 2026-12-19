@@ -5,7 +5,7 @@ The optional secret, then the client's script, then the base's voice setting wit
 ## Progress
 
 - [x] 1 — the optional secret in the manifest and the env file · moderate
-- [ ] 2 — the vault's app.json and its tests · moderate
+- [x] 2 — the vault's app.json and its tests · moderate
 - [ ] 3 — the base's voice auth, the documents, the upgrade note, card 0012·R1 and the version 0.5.8 · moderate
 
 ## 1 — the optional secret in the manifest and the env file
@@ -25,13 +25,13 @@ The optional secret, then the client's script, then the base's voice setting wit
 
 ## 2 — the vault's app.json and its tests
 
-- [ ] 2.1 In `contrib/setup-obsidian.sh`, write `app.json` per [D1](design.md#d1), and print the by-hand line per
+- [x] 2.1 In `contrib/setup-obsidian.sh`, write `app.json` per [D1](design.md#d1), and print the by-hand line per
   [D2](design.md#d2) where the file is left.
   Verify: `grep -q 'newFileLocation' contrib/setup-obsidian.sh` exits `0`, and `sh -n contrib/setup-obsidian.sh` exits `0`.
-- [ ] 2.2 In `tests/test_obsidian_setup.py`, add `tr` to the `mac` fixture's system tools, hold `app.json` in the
+- [x] 2.2 In `tests/test_obsidian_setup.py`, add `tr` to the `mac` fixture's system tools, hold `app.json` in the
   first-run test per [D1](design.md#d1), and a client's own `app.json` and its printed line in the second-run test.
   Verify: `grep -q 'newFileLocation' tests/test_obsidian_setup.py` exits `0`.
-- [ ] 2.3 Add `test_an_app_json_that_holds_no_setting_is_written_over` to `tests/test_obsidian_setup.py`, over `{}`
+- [x] 2.3 Add `test_an_app_json_that_holds_no_setting_is_written_over` to `tests/test_obsidian_setup.py`, over `{}`
   with and without whitespace.
   Verify: `uv run pytest -q tests/test_obsidian_setup.py::test_an_app_json_that_holds_no_setting_is_written_over` exits `0`, and `uv run pytest -q tests/test_obsidian_setup.py` exits `0`.
 
