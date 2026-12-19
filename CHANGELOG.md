@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The base and example `SOUL.md` say a voice message is the person speaking: the agent answers it as their own words, in their language.
+- The documents say what a voice call needs, how to go back to the old loop and what an own `SOUL.md` keeps. The collection is `0.5.7`, which the example, the bootstrap URL and the script's URL name.
+
+### Upgrade
+
+The base `config.yaml` changed, so the first `apply` replaces each box's `config.yaml` once: a saved `model` block stays, other saved settings reset, and the box restarts. A deployment that sets `voice.voice_chat_mode` keeps its value, so one that should call takes that line out. A deployment with its own `SOUL.md` copies in the base's voice paragraph.
 
 ## [0.5.6] - 2026-12-19
 

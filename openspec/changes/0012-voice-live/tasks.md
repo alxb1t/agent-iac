@@ -5,7 +5,7 @@ The blueprint and its tests first, then the documents and the version.
 ## Progress
 
 - [x] 1 — the base voice block, both souls' voice paragraph and their tests · moderate
-- [ ] 2 — the documents, the upgrade note and the version 0.5.7 · moderate
+- [x] 2 — the documents, the upgrade note and the version 0.5.7 · moderate
 
 ## 1 — the base voice block, both souls' voice paragraph and their tests
 
@@ -20,15 +20,15 @@ The blueprint and its tests first, then the documents and the version.
 
 ## 2 — the documents, the upgrade note and the version 0.5.7
 
-- [ ] 2.1 Add to `docs/host.md` section 6 the step of [D8](design.md#d8).
+- [x] 2.1 Add to `docs/host.md` section 6 the step of [D8](design.md#d8).
   Verify: `grep -q 'gpt-live' docs/host.md` exits `0`, and `grep -q 'voice_chat_mode: chained' docs/host.md` exits `0`.
-- [ ] 2.2 Name the voice paragraph beside the KB paragraph in `docs/kb.md`, per [D9](design.md#d9).
+- [x] 2.2 Name the voice paragraph beside the KB paragraph in `docs/kb.md`, per [D9](design.md#d9).
   Verify: `grep -q 'voice' docs/kb.md` exits `0`.
-- [ ] 2.3 Give `## [Unreleased]` of `CHANGELOG.md` the `### Upgrade` paragraph of [D10](design.md#d10).
+- [x] 2.3 Give `## [Unreleased]` of `CHANGELOG.md` the `### Upgrade` paragraph of [D10](design.md#d10).
   Verify: `grep -c '^### Upgrade$' CHANGELOG.md` prints `3`, and `grep -q 'voice paragraph' CHANGELOG.md` exits `0`.
-- [ ] 2.4 Set `0.5.7` in `galaxy.yml`, and `v0.5.7` in `examples/box/requirements.yml` and in the URLs of `docs/host.md` and `docs/kb.md`.
+- [x] 2.4 Set `0.5.7` in `galaxy.yml`, and `v0.5.7` in `examples/box/requirements.yml` and in the URLs of `docs/host.md` and `docs/kb.md`.
   Verify: `grep -q '^version: 0.5.7$' galaxy.yml` exits `0`, and `grep -q 'version: v0.5.7' examples/box/requirements.yml` exits `0`, and `grep -q 'agent-iac/v0.5.7/contrib/bootstrap-pi.sh' docs/host.md` exits `0`, and `grep -q 'agent-iac/v0.5.7/contrib/setup-obsidian.sh' docs/kb.md` exits `0`.
-- [ ] 2.5 Set `version = "0.5.7"` in `pyproject.toml`.
+- [x] 2.5 Set `version = "0.5.7"` in `pyproject.toml`.
   Verify: `grep -q '^version = "0.5.7"$' pyproject.toml` exits `0`.
-- [ ] 2.6 Run `uv lock --offline` to rewrite `uv.lock` from `pyproject.toml`.
+- [x] 2.6 Run `uv lock --offline` to rewrite `uv.lock` from `pyproject.toml`.
   Verify: `grep -q 'version = "0.5.7"' uv.lock` exits `0`.

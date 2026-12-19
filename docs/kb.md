@@ -35,7 +35,7 @@ A deployment's own `blueprint/config.yaml` is merged over the base: a mapping ke
 whole. So a base key can be given another value, not taken out. A list replaces the base's: a file that sets
 `plugins.enabled` keeps `git-hook` and `kb-shell` in it, or the KB is never pushed, and one that sets
 `skills.external_dirs` keeps `/opt/hermes/optional-skills/research/llm-wiki`. A deployment's own `SOUL.md` replaces the
-base file whole: keep in it the base paragraph naming `/opt/data/kb`.
+base file whole: keep in it the base paragraph naming `/opt/data/kb` and the base voice paragraph.
 
 The model is named in the `model` block of the deployment's `blueprint/config.yaml`, e.g. `model.default`. A login is
 made in Hermes Desktop or at the terminal, and stays through `apply`. Taking a login's provider out of that block reads
@@ -81,7 +81,7 @@ On a Mac, install [Obsidian](https://obsidian.md), then fetch the script and run
 client's own GitHub access:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/alxb1t/agent-iac/v0.5.6/contrib/setup-obsidian.sh
+curl -fsSLO https://raw.githubusercontent.com/alxb1t/agent-iac/v0.5.7/contrib/setup-obsidian.sh
 sh setup-obsidian.sh git@github.com:example/example-kb.git
 ```
 

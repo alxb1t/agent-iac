@@ -79,7 +79,7 @@ From a machine on the same network, `ssh <user>@<hostname>.local` reaches it.
 The operator sends the holder the auth key of section 1 and their SSH public key. In an SSH session on the Pi, run:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/alxb1t/agent-iac/v0.5.6/contrib/bootstrap-pi.sh | sudo sh -s -- "<operator ssh public key>"
+curl -fsSL https://raw.githubusercontent.com/alxb1t/agent-iac/v0.5.7/contrib/bootstrap-pi.sh | sudo sh -s -- "<operator ssh public key>"
 ```
 
 The Pi needs a network with a working DNS and IPv4 to the internet. When an apt step fails, the script tries it once
@@ -120,6 +120,9 @@ That tailnet name is the `target` in `box.yaml`. The host exists; the holder is 
 
    The login stays through `apply`: the saved `model` block is kept unless the blueprint's own `model` block changed.
    Taking a login's provider out of that block reads as a change and puts the base's provider back.
+5. The base turns on a voice call in Hermes Desktop, the `gpt-live` engine, on the ChatGPT sign-in alone: the
+   `openai-codex` login of step 4. Without that sign-in the call is refused, never billed elsewhere. For the old loop of
+   transcription, turn and speech, a deployment sets `voice.voice_chat_mode: chained` in its `blueprint/config.yaml`.
 
 ## 7 — Migrating a hand-installed Hermes
 
