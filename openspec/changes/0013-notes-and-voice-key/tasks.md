@@ -6,7 +6,7 @@ The optional secret, then the client's script, then the base's voice setting wit
 
 - [x] 1 — the optional secret in the manifest and the env file · moderate
 - [x] 2 — the vault's app.json and its tests · moderate
-- [ ] 3 — the base's voice auth, the documents, the upgrade note, card 0012·R1 and the version 0.5.8 · moderate
+- [x] 3 — the base's voice auth, the documents, the upgrade note, card 0012·R1 and the version 0.5.8 · moderate
 
 ## 1 — the optional secret in the manifest and the env file
 
@@ -37,25 +37,25 @@ The optional secret, then the client's script, then the base's voice setting wit
 
 ## 3 — the base's voice auth, the documents, the upgrade note, card 0012·R1 and the version 0.5.8
 
-- [ ] 3.1 Set `auth: auto` and the comment in `blueprints/base/config.yaml` per [D6](design.md#d6).
+- [x] 3.1 Set `auth: auto` and the comment in `blueprints/base/config.yaml` per [D6](design.md#d6).
   Verify: `grep -q 'auth: auto' blueprints/base/config.yaml` exits `0`.
-- [ ] 3.2 In `tests/test_blueprint.py`, expect `auto` in `voice_faults` and its twin's cases, and rename the test
+- [x] 3.2 In `tests/test_blueprint.py`, expect `auto` in `voice_faults` and its twin's cases, and rename the test
   as the [Tests](design.md#tests) table says.
   Verify: `uv run pytest -q tests/test_blueprint.py::test_the_base_config_turns_on_a_voice_call_that_tries_the_sign_in_first` exits `0`, and `uv run pytest -q tests/test_blueprint.py` exits `0`.
-- [ ] 3.3 Rewrite `docs/host.md` section 6 step 5 per [D7](design.md#d7), so it no longer says "sign-in alone".
+- [x] 3.3 Rewrite `docs/host.md` section 6 step 5 per [D7](design.md#d7), so it no longer says "sign-in alone".
   Verify: `grep -q 'VOICE_TOOLS_OPENAI_KEY' docs/host.md` exits `0`, and `git grep -c -F 'sign-in alone' -- docs/host.md` prints nothing.
-- [ ] 3.4 Change `docs/kb.md` section 2 per [D7](design.md#d7): the new step names the setting for new attachments,
+- [x] 3.4 Change `docs/kb.md` section 2 per [D7](design.md#d7): the new step names the setting for new attachments,
   and the label **Default location for new notes** stays on one line.
   Verify: `grep -q 'attachments' docs/kb.md` exits `0`.
-- [ ] 3.5 Turn "eight" into "nine" in `docs/architecture.md` and `AGENTS.md`; the sample there gains `optional_env:`,
+- [x] 3.5 Turn "eight" into "nine" in `docs/architecture.md` and `AGENTS.md`; the sample there gains `optional_env:`,
   per [D7](design.md#d7).
   Verify: `git grep -c -E 'eight.field' -- AGENTS.md docs/architecture.md` prints nothing, and `grep -q 'optional_env:' docs/architecture.md` exits `0`.
-- [ ] 3.6 Write the `### Upgrade` paragraph of [D8](design.md#d8) under `## [Unreleased]` in `CHANGELOG.md`.
+- [x] 3.6 Write the `### Upgrade` paragraph of [D8](design.md#d8) under `## [Unreleased]` in `CHANGELOG.md`.
   Verify: `grep -c '^### Upgrade' CHANGELOG.md` prints `4`.
-- [ ] 3.7 Correct `openspec/changes/archive/0012-voice-live/design.md` per [D9](design.md#d9).
+- [x] 3.7 Correct `openspec/changes/archive/0012-voice-live/design.md` per [D9](design.md#d9).
   Verify: `git grep -c -E 'code changes|test_box_config' -- openspec/changes/archive/0012-voice-live/design.md` prints nothing.
-- [ ] 3.8 Set `0.5.8` in `galaxy.yml`, `pyproject.toml`, `examples/box/requirements.yml` and the URLs of
+- [x] 3.8 Set `0.5.8` in `galaxy.yml`, `pyproject.toml`, `examples/box/requirements.yml` and the URLs of
   `docs/host.md` and `docs/kb.md`.
   Verify: `grep -q '^version: 0.5.8$' galaxy.yml` exits `0`, and `grep -q '^version = "0.5.8"$' pyproject.toml` exits `0`, and `grep -q 'version: v0.5.8' examples/box/requirements.yml` exits `0`, and `grep -q 'agent-iac/v0.5.8/contrib/bootstrap-pi.sh' docs/host.md` exits `0`, and `grep -q 'agent-iac/v0.5.8/contrib/setup-obsidian.sh' docs/kb.md` exits `0`.
-- [ ] 3.9 Run `uv lock`, which writes the version of `pyproject.toml` into `uv.lock`.
+- [x] 3.9 Run `uv lock`, which writes the version of `pyproject.toml` into `uv.lock`.
   Verify: `grep -q 'version = "0.5.8"' uv.lock` exits `0`.

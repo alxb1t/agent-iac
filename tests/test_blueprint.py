@@ -55,7 +55,7 @@ def voice_faults(config):
     faults = []
     if voice.get("voice_chat_mode") != "gpt-live":
         faults.append("mode")
-    if gpt_live.get("auth") != "subscription":
+    if gpt_live.get("auth") != "auto":
         faults.append("auth")
     if set(voice) - {"voice_chat_mode", "gpt_live"} or set(gpt_live) - {"auth"} or set(config) & {"stt", "tts"}:
         faults.append("extra")
@@ -91,21 +91,22 @@ def test_soul_check_catches_each_missing_word(word):
     assert soul_faults(whole.replace(word, "")) == [word]
 
 
-def test_the_base_config_turns_on_a_voice_call_on_the_sign_in_alone():
+def test_the_base_config_turns_on_a_voice_call_that_tries_the_sign_in_first():
     assert voice_faults(yaml.safe_load(CONFIG.read_text())) == []
 
 
 def test_voice_config_check_catches_a_wrong_mode_auth_and_extra_key():
-    right = {"voice_chat_mode": "gpt-live", "gpt_live": {"auth": "subscription"}}
+    right = {"voice_chat_mode": "gpt-live", "gpt_live": {"auth": "auto"}}
     assert voice_faults({"voice": right}) == []
     assert voice_faults({}) == ["mode", "auth"]
-    assert voice_faults({"voice": {"voice_chat_mode": "auto", "gpt_live": {"auth": "auto"}}}) == ["mode", "auth"]
+    wrong = {"voice_chat_mode": "auto", "gpt_live": {"auth": "subscription"}}
+    assert voice_faults({"voice": wrong}) == ["mode", "auth"]
     assert voice_faults({"voice": right | {"voice_chat_mode": "chained"}}) == ["mode"]
-    assert voice_faults({"voice": right | {"gpt_live": {"auth": "auto"}}}) == ["auth"]
+    assert voice_faults({"voice": right | {"gpt_live": {"auth": "subscription"}}}) == ["auth"]
     assert voice_faults({"voice": right, "stt": {}}) == ["extra"]
     assert voice_faults({"voice": right, "tts": {}}) == ["extra"]
     assert voice_faults({"voice": right | {"language": "ru"}}) == ["extra"]
-    assert voice_faults({"voice": right | {"gpt_live": {"auth": "subscription", "voice": "x"}}}) == ["extra"]
+    assert voice_faults({"voice": right | {"gpt_live": {"auth": "auto", "voice": "x"}}}) == ["extra"]
 
 
 @pytest.mark.parametrize("soul", SOULS, ids=lambda path: path.parent.parent.name)

@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A runtime manifest takes `optional_env`: the env file holds each of its names the secrets hold, and none is required. Hermes lists `VOICE_TOOLS_OPENAI_KEY`, so a deployment may set a voice key.
 - `contrib/setup-obsidian.sh` writes the vault's `app.json`, so a new note goes in the KB clone and an attachment beside its note. A client's own `app.json` is left.
 
+### Changed
+
+- The base `config.yaml` sets `voice.gpt_live.auth: auto`, so a call refused on the ChatGPT sign-in goes on to a voice key. The documents follow, and the collection is `0.5.8`.
+
+### Upgrade
+
+The base `config.yaml` changed, so the first `apply` replaces a box's `config.yaml` once, unless its deployment sets `voice.gpt_live.auth`: a saved `model` block stays, other saved settings reset, and the box restarts. A deployment that sets `voice.gpt_live.auth` keeps its value. Reload a dashboard page left open through that `apply`: a save from it can write the old file back, and no later `apply` repairs it. A key put by hand in the volume's `.env` goes into `secrets.sops.yaml` as `VOICE_TOOLS_OPENAI_KEY`; then take its line out of that `.env` by hand, or each archive keeps carrying it. Hermes `v1.0.7`'s order was read, not run, and the sign-in's call on a paid plan was not run.
+
 ## [0.5.7] - 2026-12-19
 
 Gate: local 1m15s · CI not read under mf-ship · 0.5.6: local 1m15s · CI not read under mf-ship

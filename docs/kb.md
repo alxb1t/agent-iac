@@ -82,15 +82,20 @@ On a Mac, install [Obsidian](https://obsidian.md), then fetch the script and run
 client's own GitHub access:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/alxb1t/agent-iac/v0.5.7/contrib/setup-obsidian.sh
+curl -fsSLO https://raw.githubusercontent.com/alxb1t/agent-iac/v0.5.8/contrib/setup-obsidian.sh
 sh setup-obsidian.sh git@github.com:example/example-kb.git
 ```
 
 It makes the vault, `~/Documents/example-kb-vault` or the folder given as a second argument, clones the KB repo into it,
-and installs release `2.45.0` of the **Git** plugin, set to the clone. Then open the vault folder in Obsidian and trust
-it. The script needs git, e.g. from the Command Line Tools, and installs neither git nor Obsidian. A second run writes
-the plugin's pinned files again, leaves the clone and the client's settings, and says what to set by hand. Where iCloud
-Drive syncs `Documents`, give a folder outside it as the second argument: iCloud's copies can break the clone's `.git`.
+and installs release `2.45.0` of the **Git** plugin, set to the clone. It also sets a new note to go in the clone and an
+attachment beside its note, writing over an `app.json` of `{}`.
+
+Then open the vault folder in Obsidian and trust it. The script needs git, e.g. from the Command Line Tools, and installs
+neither git nor Obsidian. A second run writes the plugin's pinned files again, leaves the clone and the client's
+settings, and says what to set by hand.
+
+Where iCloud Drive syncs `Documents`, give a folder outside it as the second argument: iCloud's copies can break the
+clone's `.git`.
 
 The steps by hand, e.g. on another system:
 
@@ -100,6 +105,12 @@ The steps by hand, e.g. on another system:
 3. In the Git plugin's settings, set **Repository folder within the vault**, as release `2.45.0` of the plugin names it,
    to the clone's folder, e.g. `example-kb`. Then set **Auto pull interval** to `1` minute and **Auto commit-and-sync
    interval** to `5` minutes.
+4. In Obsidian's settings, under **Files and links**, set
+   **Default location for new notes** to **In the folder specified below**,
+   **Folder to create new notes in** to the clone's folder, e.g. `example-kb`, and
+   **Default location for new attachments** to **Same folder as current file**, as Obsidian `1.15.1` names them.
+
+A note outside the clone's folder is in no repository and is never pushed.
 
 An iPhone gets no Obsidian and no git client: the Hermes app's Artifacts show the KB as the box holds it, so an edit
 from Obsidian shows there after the box's next pull.

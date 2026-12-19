@@ -1,6 +1,6 @@
 # Voice live — design
 
-The blueprint carries the voice setting and the voice paragraph; no code changes. Verdict: ready to build, in the phases of [tasks](tasks.md).
+The blueprint carries the voice setting and the voice paragraph; the one code change is the merge keeping the base's mapping under an empty key. Verdict: ready to build, in the phases of [tasks](tasks.md).
 
 ## Context
 
@@ -10,7 +10,7 @@ Hermes `v1.0.7`, which the example pins, has `voice.voice_chat_mode`. `gpt-live`
 
 A deployment's `config.yaml` is merged over the base key by key. A deployment's own `SOUL.md` replaces the base file whole.
 
-The existing readers of the changed files stay green unedited: `tests/test_box_config.py` and `tests/test_plays.py` read the base config, `tests/test_bootstrap.py` reads `docs/host.md` with `galaxy.yml`, and `tests/test_obsidian_setup.py` reads `docs/kb.md` with `galaxy.yml`.
+The existing readers of the changed files stay green unedited: `tests/test_plays.py` reads the base config, `tests/test_bootstrap.py` reads `docs/host.md` with `galaxy.yml`, and `tests/test_obsidian_setup.py` reads `docs/kb.md` with `galaxy.yml`.
 
 ## Goals / Non-Goals
 
