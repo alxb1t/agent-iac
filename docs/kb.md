@@ -32,7 +32,8 @@ The box syncs the KB in the agent's turns, with two plugins:
 Where the KB sits among the repos: [architecture](architecture.md).
 
 A deployment's own `blueprint/config.yaml` is merged over the base: a mapping key by key, a list or a plain value
-whole. So a base key can be given another value, not taken out. A list replaces the base's: a file that sets
+whole, save that a key left with no value keeps the base's mapping under it. So a base key can be given another value,
+not taken out. A list replaces the base's: a file that sets
 `plugins.enabled` keeps `git-hook` and `kb-shell` in it, or the KB is never pushed, and one that sets
 `skills.external_dirs` keeps `/opt/hermes/optional-skills/research/llm-wiki`. A deployment's own `SOUL.md` replaces the
 base file whole: keep in it the base paragraph naming `/opt/data/kb` and the base voice paragraph.

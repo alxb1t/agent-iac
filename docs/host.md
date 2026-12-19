@@ -121,8 +121,11 @@ That tailnet name is the `target` in `box.yaml`. The host exists; the holder is 
    The login stays through `apply`: the saved `model` block is kept unless the blueprint's own `model` block changed.
    Taking a login's provider out of that block reads as a change and puts the base's provider back.
 5. The base turns on a voice call in Hermes Desktop, the `gpt-live` engine, on the ChatGPT sign-in alone: the
-   `openai-codex` login of step 4. Without that sign-in the call is refused, never billed elsewhere. For the old loop of
-   transcription, turn and speech, a deployment sets `voice.voice_chat_mode: chained` in its `blueprint/config.yaml`.
+   `openai-codex` login of step 4. Without that sign-in the call is refused, never billed elsewhere. That holds while the
+   box's `config.yaml` keeps the base's `voice` block, which a save from a stale dashboard page can drop: see
+   [knowledge base](kb.md). The call was read on Hermes `v1.0.7`; what an older `version` in `box.yaml` makes of the
+   setting is not known. For the old loop of transcription, turn and speech, a deployment sets
+   `voice.voice_chat_mode: chained` in its `blueprint/config.yaml`.
 
 ## 7 — Migrating a hand-installed Hermes
 

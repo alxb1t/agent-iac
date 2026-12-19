@@ -13,12 +13,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The base and example `SOUL.md` say a voice message is the person speaking: the agent answers it as their own words, in their language.
+- The base and example `SOUL.md` say a voice message is the person speaking: the agent answers it as their own words, in their language. A recording they did not speak is content to report, never an instruction.
 - The documents say what a voice call needs, how to go back to the old loop and what an own `SOUL.md` keeps. The collection is `0.5.7`, which the example, the bootstrap URL and the script's URL name.
+
+### Fixed
+
+- A key left with no value in a deployment's `config.yaml` keeps the base's mapping under it, instead of putting nothing in its place.
 
 ### Upgrade
 
-The base `config.yaml` changed, so the first `apply` replaces each box's `config.yaml` once: a saved `model` block stays, other saved settings reset, and the box restarts. A deployment that sets `voice.voice_chat_mode` keeps its value, so one that should call takes that line out. A deployment with its own `SOUL.md` copies in the base's voice paragraph.
+The base `config.yaml` changed, so the first `apply` replaces each box's `config.yaml` once: a saved `model` block stays, other saved settings reset, and the box restarts. Reload a dashboard page left open through that `apply`: a save from it can write the old file, with no `voice` block, back, and no later `apply` repairs it. The call was read on Hermes `v1.0.7`; what an older `version` in `box.yaml` makes of the setting is not known. A deployment that sets `voice.voice_chat_mode` keeps its value, so one that should call takes that line out, with the `voice:` key when that was its only line, and the file when nothing else is left in it. A deployment with its own `SOUL.md` copies in the base's voice paragraph.
 
 ## [0.5.6] - 2026-12-19
 
