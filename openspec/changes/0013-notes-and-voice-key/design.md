@@ -89,6 +89,7 @@ The comment over `voice` says the call tries the ChatGPT sign-in, then an OpenAI
 - the key is billed by OpenAI, about $0.05 a minute of call, plus the model's turns, as read on 2026-12-19;
 - to set it: `VOICE_TOOLS_OPENAI_KEY` in the deployment's `secrets.sops.yaml`, then `make apply`;
 - with no paid plan, no key and no Nous account with paid access, the call is refused, never billed elsewhere.
+- from the first `apply` on `0.5.8`, a call refused on the sign-in is billed to a Nous account with paid access the box has signed in, or to any OpenAI key it holds, the `VOICE_TOOLS_OPENAI_KEY` or one saved for the `openai-api` provider, even when it was set up for model turns, not for voice; a deployment that wants the refusal back sets `voice.gpt_live.auth: subscription` in its `blueprint/config.yaml`, with that text on one line.
 
 The step never says the sign-in's call works: it was not run on a paid plan. Its other sentences stay: the `voice` block a stale dashboard page can drop, the call read on Hermes `v1.0.7`, and `chained`.
 
@@ -100,6 +101,7 @@ The paragraph says:
 
 - the base `config.yaml` changed, so the first `apply` replaces a box's `config.yaml` once, unless its deployment sets `voice.gpt_live.auth`: a saved `model` block stays, other saved settings reset, the box restarts;
 - a deployment that sets `voice.gpt_live.auth` keeps its value;
+- from that `apply`, a call refused on the sign-in is billed to a signed-in Nous account with paid access, or to any OpenAI key the box holds, even one set up for model turns; `voice.gpt_live.auth: subscription` in the deployment's `blueprint/config.yaml`, with that text on one line, keeps the refusal of `0.5.7`;
 - reload a dashboard page left open through that `apply`: a save from it can write the old file back, and no later `apply` repairs it;
 - a key put by hand in the volume's `.env` goes into `secrets.sops.yaml` as `VOICE_TOOLS_OPENAI_KEY`, and its line is then taken out of that `.env` by hand, or each archive keeps carrying it;
 - Hermes `v1.0.7`'s order was read, not run, and the sign-in's call on a paid plan was not run.
