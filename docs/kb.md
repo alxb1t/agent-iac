@@ -92,7 +92,8 @@ attachment beside its note, writing over an `app.json` of `{}`.
 
 Then open the vault folder in Obsidian and trust it. The script needs git, e.g. from the Command Line Tools, and installs
 neither git nor Obsidian. A second run writes the plugin's pinned files again, leaves the clone and the client's
-settings, and says what to set by hand.
+settings, and says what to set by hand. Quit Obsidian before a second run: an open vault may save its own settings over
+the ones the script writes.
 
 Where iCloud Drive syncs `Documents`, give a folder outside it as the second argument: iCloud's copies can break the
 clone's `.git`.

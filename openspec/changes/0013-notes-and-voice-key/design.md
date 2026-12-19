@@ -78,6 +78,7 @@ The comment over `voice` says the call tries the ChatGPT sign-in, then an OpenAI
 `docs/kb.md` section 2:
 
 - the script's paragraph says it also sets where a new note and an attachment go, writing over an `app.json` of `{}`;
+- one sentence says to quit Obsidian before a second run of the script;
 - the steps by hand gain a step 4 with the labels of [D2](#d2), as Obsidian 1.15.1 names them;
 - one sentence says a note outside the clone's folder is in no repository and is never pushed.
 
