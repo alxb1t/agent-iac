@@ -7,7 +7,7 @@ The optional secret, then the client's script, then the base's voice setting wit
 - [x] 1 — the optional secret in the manifest and the env file · moderate
 - [x] 2 — the vault's app.json and its tests · moderate
 - [x] 3 — the base's voice auth, the documents, the upgrade note, card 0012·R1 and the version 0.5.8 · moderate
-- [ ] 4 — the billing a refused call goes on to, and its opt-out · moderate
+- [x] 4 — the billing a refused call goes on to, and its opt-out · moderate
 
 ## 1 — the optional secret in the manifest and the env file
 
@@ -63,9 +63,9 @@ The optional secret, then the client's script, then the base's voice setting wit
 
 ## 4 — the billing a refused call goes on to, and its opt-out
 
-- [ ] 4.1 In `docs/host.md` section 6 step 5, add the bullet of [D7](design.md#d7) on the Nous account and any OpenAI
+- [x] 4.1 In `docs/host.md` section 6 step 5, add the bullet of [D7](design.md#d7) on the Nous account and any OpenAI
   key the box holds, and the opt-out.
   Verify: `grep -q 'gpt_live.auth: subscription' docs/host.md` exits `0`.
-- [ ] 4.2 In the `### Upgrade` paragraph under `## [Unreleased]` of `CHANGELOG.md`, add the sentence of
+- [x] 4.2 In the `### Upgrade` paragraph under `## [Unreleased]` of `CHANGELOG.md`, add the sentence of
   [D8](design.md#d8) on that billing and the opt-out.
   Verify: `grep -q 'gpt_live.auth: subscription' CHANGELOG.md` exits `0`.
